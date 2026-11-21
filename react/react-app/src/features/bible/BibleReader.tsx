@@ -18,6 +18,12 @@ function verseNumber(element: HTMLElement): string | null {
 export default function BibleReader({ active }: { active: boolean }) {
     const [initial] = useState(() => {
         const saved = parseBibleState(localStorage.getItem(BIBLE_STORAGE_KEY));
+        // Earlier versions stored player settings separately for every chapter.
+        for (const suffix of ["_speechFollow", "_speechContinue", "_voice", "_speechRate"]) {
+            const key = `lookupBible${suffix}`;
+            const previous = localStorage.getItem(`lookupBible_${saved.current.index}${suffix}`);
+            if (localStorage.getItem(key) === null && previous !== null) localStorage.setItem(key, previous);
+        }
         if (!saved.current.version) {
             saved.current = { ...saved.current, version: YouVersionAPI.readSavedVersion("defaultBibleVersion") };
             saved.history = updateHistory(saved.history, saved.current, false);
@@ -33,7 +39,7 @@ export default function BibleReader({ active }: { active: boolean }) {
     const [end, setEnd] = useState(initial.current.index);
     const [loadingReservation, setLoadingReservation] = useState<{ index: number; height: number } | null>(null);
     const [swipeDirection, setSwipeDirection] = useState(0);
-    const [resume, setResume] = useState<PlayerState>({ open: false, playing: false });
+    const [resume, setResume] = useState<PlayerState & { index?: number }>({ open: false, playing: false });
     const [restorationCycle, setRestorationCycle] = useState(0);
     const [loadedStart, setLoadedStart] = useState(-1);
     const [loadedEnd, setLoadedEnd] = useState(-1);
@@ -331,7 +337,7 @@ export default function BibleReader({ active }: { active: boolean }) {
         {listError && <p role="alert">Could not load the chapter list. Reload to try again.</p>}
         {Array.from({ length: end - start + 1 }, (_, offset) => start + offset).map(index =>
             <div className="bible-chapter" data-chapter-index={index} key={index}>
-                <BibleChapter id={`lookupBible_${index}`} references={references}
+                <BibleChapter id="lookupBible" references={references}
                     reader={{ index, version, loadingHeight: loadingReservation?.index === index ? loadingReservation.height : undefined, onVersion: changeVersion, playerContainer, playerActive: playerIndex === index, onPlayerOpen: () => setPlayerIndex(index), headerContainer, headerActive: index === currentIndex, rangeEdge: `${start}:${end}`,
                         swipeDirection: index === start ? swipeDirection : 0,
                         onSwipe: next => {
@@ -341,10 +347,21 @@ export default function BibleReader({ active }: { active: boolean }) {
                         if (index === start) setLoadedStart(index);
                         if (index === end) setLoadedEnd(index);
                         if (index === start || index === end) ready(); else restore();
-                    }, resume: index === start ? resume : undefined,
+                    }, resume: index === (resume.index ?? start) ? resume : undefined,
                         onContinue: (next, generation) => {
-                            navigate({ index: next, verse: "1", offset: 130, version: state.current.current.version }, false);
-                            setResume({ open: true, playing: true, generation });
+                            const position = { index: next, verse: "1", offset: 130, version: state.current.current.version };
+                            if (infinite) {
+                                canCapture.current = false;
+                                pending.current = position;
+                                state.current.current = position;
+                                state.current.history = updateHistory(state.current.history, position, false);
+                                setHistory(state.current.history);
+                                setCurrentIndex(next);
+                                setEnd(previous => Math.max(previous, next));
+                                persist();
+                                requestAnimationFrame(restore);
+                            } else navigate(position, false);
+                            setResume({ open: true, playing: true, generation, index: next });
                             setPlayerIndex(next);
                         },
                         onNavigate: next => navigate({ index: next, verse: "1", offset: 130, version: state.current.current.version }) }} />

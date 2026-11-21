@@ -117,7 +117,7 @@ export default function BibleChapter({ id, references, reader }: { id: string; r
         <div ref={bodyRef} className="passage-body" aria-busy={!html && !error}>
             <h2 className="bible-chapter-title">{label(reference)}</h2>
             {error ? <div className="passage-error" role="alert"><p>{error}</p><button type="button" onClick={() => { setContent({ key: "", html: "", error: "" }); setVersionError(""); setAttempt(previous => previous + 1); }}>Retry</button></div> : html && metadata.detail ? <SpeechPassage
-                key={passageKey} id={id} html={html} language={metadata.detail?.languageTag || "en"}
+                key={`${passageKey}|${reader.resume?.generation ?? ""}`} id={id} html={html} language={metadata.detail?.languageTag || "en"}
                 passageKey={`${reference}|${version}`} playerContainer={reader.playerContainer} playerActive={reader.playerActive}
                 playerLabel={label(reference)} onPlayerOpen={reader.onPlayerOpen} onPlaybackStart={reader.onPlayerOpen}
                 playerTriggerContainer={trigger} stopPlayerRef={stopPlayer}
