@@ -2,65 +2,43 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
-
 const source = readFileSync(new URL('../src/features/speech/speechFollow.ts', import.meta.url), 'utf8');
 const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
 const { followSpeechHighlight } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
-globalThis.window = { innerHeight: 800 };
-after(() => { delete globalThis.window; });
-
-function fakeTarget(top, bottom, options = {}) {
-    let scrolls = 0;
-    let scrollOptions;
-    const player = { offsetHeight: 40 };
-    const header = { offsetHeight: 60, contains: () => !!options.playerInsideHeader };
-    const target = {
-        style: {},
-        getClientRects: () => options.hidden ? [] : [{}],
-        getBoundingClientRect: () => ({ top, bottom }),
-        closest: () => ({ querySelector: selector => selector === '.passage-header' ? header : player }),
-        scrollIntoView: options => { scrolls++; scrollOptions = options; },
-    };
-    return { target, scrolls: () => scrolls, scrollOptions: () => scrollOptions };
+let callback, scrolls, offset, reduced;
+globalThis.requestAnimationFrame = fn => { callback = fn; return 1; };
+globalThis.cancelAnimationFrame = () => { callback = null; };
+globalThis.document = { hidden: false };
+globalThis.window = { innerHeight: 800, matchMedia: () => ({ matches: reduced }), scrollBy: ({ top }) => { scrolls.push(top); offset += top; } };
+after(() => { delete globalThis.window; delete globalThis.document; delete globalThis.requestAnimationFrame; delete globalThis.cancelAnimationFrame; });
+function setup(top = 600, blocked = () => false) {
+    scrolls = []; offset = 0; reduced = false;
+    const target = { getClientRects: () => [{}], getBoundingClientRect: () => ({ top: top - offset, bottom: top + 20 - offset }), closest: () => null, scrollIntoView: options => scrolls.push(options) };
+    return { stop: followSpeechHighlight({ isConnected: true, querySelectorAll: () => [target] }, blocked), move: value => { top = value; } };
 }
-
-test('leaves a highlight near the middle in place', () => {
-    const visible = fakeTarget(450, 470);
-    followSpeechHighlight({ querySelectorAll: () => [visible.target] });
-    assert.equal(visible.scrolls(), 0);
+function tick(time) { callback(time); }
+test('scrolls continuously and adjusts when speech moves ahead', () => {
+    const { stop, move } = setup(); tick(0); tick(100); tick(200);
+    assert.ok(scrolls.length === 2 && scrolls.every(n => n > 0));
+    const before = scrolls.at(-1); move(750); tick(300); assert.ok(scrolls.at(-1) > before);
+    stop(); assert.equal(callback, null);
 });
-
-test('follows a word outside the viewport and accounts for sticky controls', () => {
-    const word = fakeTarget(900, 920);
-    const sentence = fakeTarget(180, 200);
-    followSpeechHighlight({ querySelectorAll: selector => selector.endsWith('mark') ? [word.target] : [sentence.target] });
-    assert.equal(word.scrolls(), 1);
-    assert.equal(word.target.style.scrollMarginTop, '160px');
-    assert.deepEqual(word.scrollOptions(), { block: 'center', inline: 'nearest', behavior: 'smooth' });
-    assert.equal(sentence.scrolls(), 0);
+test('keeps moving forward even when the highlight is centred', () => {
+    const { stop } = setup(408);
+    for (let time = 0; time <= 3000; time += 100) tick(time);
+    assert.ok(scrolls.length > 0);
+    assert.ok(scrolls.every(amount => amount > 0));
+    stop();
 });
-
-test('ignores hidden highlights and avoids counting the PDF player twice', () => {
-    const hidden = fakeTarget(900, 920, { hidden: true });
-    const visible = fakeTarget(100, 120, { playerInsideHeader: true });
-    followSpeechHighlight({ querySelectorAll: selector => selector.endsWith('mark') ? [hidden.target] : [visible.target] });
-    assert.equal(hidden.scrolls(), 0);
-    assert.equal(visible.scrolls(), 1);
-    assert.equal(visible.target.style.scrollMarginTop, '120px');
+test('pauses while blocked or hidden and resumes without a time jump', () => {
+    let blocked = true; const { stop } = setup(700, () => blocked);
+    tick(0); tick(5000); assert.equal(scrolls.length, 0);
+    blocked = false; tick(10000); assert.equal(scrolls.length, 0);
+    tick(10100); assert.ok(scrolls[0] > 0);
+    document.hidden = true; tick(10200); assert.equal(scrolls.length, 1);
+    stop(); document.hidden = false;
 });
-
-test('respects reduced-motion preferences', () => {
-    globalThis.window.matchMedia = () => ({ matches: true });
-    const word = fakeTarget(900, 920);
-    followSpeechHighlight({ querySelectorAll: () => [word.target] });
-    assert.equal(word.scrollOptions().behavior, 'auto');
-    delete globalThis.window.matchMedia;
-});
-
-test('does not restart a smooth scroll at every word boundary', () => {
-    const word = fakeTarget(900, 920);
-    const text = { querySelectorAll: () => [word.target] };
-    followSpeechHighlight(text);
-    followSpeechHighlight(text);
-    assert.equal(word.scrolls(), 1);
+test('reduced motion only moves when the highlight leaves the viewport', () => {
+    const { stop, move } = setup(450); reduced = true; tick(0); assert.equal(scrolls.length, 0);
+    move(900); tick(100); assert.deepEqual(scrolls[0], { block: 'center', inline: 'nearest', behavior: 'instant' }); stop();
 });

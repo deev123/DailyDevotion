@@ -189,9 +189,9 @@ export default function SpeechPassage({ playerContainer, playerActive = true, pl
         return doc.body.innerHTML;
     }, [integratedPassage, status, currentPosition, word]);
     useEffect(() => {
-        if (!follow || status !== "playing" || document.hidden || (playerContainer && document.querySelector("dialog:modal")) || !textRef.current) return;
-        followSpeechHighlight(textRef.current);
-    }, [follow, status, currentPosition, word, highlightedMarkup, textContainer, playerContainer]);
+        if (!follow || status !== "playing" || !textRef.current) return;
+        return followSpeechHighlight(textRef.current, () => !!(playerContainer && document.querySelector("dialog:modal")));
+    }, [follow, status, textContainer, playerContainer]);
 
     const voice = selectedVoice ? voices.find(item => voiceKey(item) === selectedVoice)
         : voices.find(item => item.lang.toLowerCase() === language.toLowerCase())
