@@ -201,6 +201,7 @@ export default function BibleReader({ active }: { active: boolean }) {
             timer = window.setTimeout(capture, 120);
         }
         window.addEventListener("wheel", beginUserScroll, { passive: true });
+        window.addEventListener("auto-scroll-start", beginUserScroll);
         window.addEventListener("touchmove", beginUserScroll, { passive: true });
         window.addEventListener("keydown", beginUserScroll);
         window.addEventListener("pointerdown", beginUserScroll, { passive: true });
@@ -210,6 +211,7 @@ export default function BibleReader({ active }: { active: boolean }) {
         return () => {
             window.clearTimeout(timer);
             window.removeEventListener("wheel", beginUserScroll);
+            window.removeEventListener("auto-scroll-start", beginUserScroll);
             window.removeEventListener("touchmove", beginUserScroll);
             window.removeEventListener("keydown", beginUserScroll);
             window.removeEventListener("pointerdown", beginUserScroll);

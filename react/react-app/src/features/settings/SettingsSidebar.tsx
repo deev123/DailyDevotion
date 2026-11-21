@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import ColourPicker from "./ColourPicker.tsx"
 import DeleteData from "./DeleteData.tsx"
+import AutoScroll from "./AutoScroll.tsx"
 import ListPicker from "../../components/ListPicker.tsx"
 import { hasReadableContrast, readableText } from "./themeContrast"
 import type { ComponentConfig } from "../../app/layoutStorage.ts"
@@ -51,6 +52,7 @@ function readNumberSetting(key: string, fallback: number, min: number, max: numb
 function SettingsSidebar({ onOpenChange, onNavigate, components }: { onOpenChange: (open: boolean) => void; onNavigate: () => void; components: ComponentConfig[] }) {
 
     const [open, setOpen] = useState(false);
+    const [autoScroll, setAutoScroll] = useState(() => localStorage.getItem("autoScrollEnabled") === "true");
     // tracks whether we're animating closed but not yet removed from the DOM
     const [closing, setClosing] = useState(false);
     const [contents, setContents] = useState<{ id: string; label: string }[]>([]);
@@ -202,6 +204,7 @@ function SettingsSidebar({ onOpenChange, onNavigate, components }: { onOpenChang
 
     return (
     <>
+            {autoScroll && <AutoScroll menuOpen={open} />}
             <button
                 className="material-icons hamburger-button"
                 aria-label="Menu"
@@ -255,6 +258,10 @@ function SettingsSidebar({ onOpenChange, onNavigate, components }: { onOpenChang
                         </li>)}</ol> : <p>No sections added yet.</p>}
                     </nav>
                     <h2 className="settings-heading">Settings</h2>
+                    <label className="settings-row"><span>Auto scroll controls</span><input type="checkbox" checked={autoScroll} onChange={event => {
+                        setAutoScroll(event.target.checked);
+                        localStorage.setItem("autoScrollEnabled", String(event.target.checked));
+                    }} /></label>
 
                     <fieldset className="theme-selector">
                         <legend>Theme</legend>
