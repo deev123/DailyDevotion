@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
+import { usePlaybackWakeLock } from "../usePlaybackWakeLock";
 
 const SPEED_KEY = "autoScrollSpeed";
 const POSITION_KEY = "autoScrollPosition";
+const MIN_SPEED = 5;
+const MAX_SPEED = 150;
+const SESSION_DURATION_MS = 60 * 60 * 1000;
 type Position = { x: number; y: number };
 
 function readPosition(): Position | null {
@@ -17,14 +21,20 @@ function clamp(position: Position, element: HTMLElement): Position {
 }
 
 export default function AutoScroll({ menuOpen }: { menuOpen: boolean }) {
-    const [running, setRunning] = useState(false);
+    const [stopAt, setStopAt] = useState<number | null>(null);
+    const running = stopAt !== null;
     const [speed, setSpeed] = useState(() => {
         const value = Number(localStorage.getItem(SPEED_KEY));
-        return Number.isFinite(value) && value >= 5 && value <= 150 ? value : 30;
+        return Number.isFinite(value) && value >= MIN_SPEED && value <= MAX_SPEED ? Math.round(value) : 30;
     });
+    const currentSpeed = useRef(speed);
+    const repeatTimer = useRef<number | undefined>(undefined);
+    const repeated = useRef(false);
     const [position, setPosition] = useState<Position | null>(readPosition);
     const widget = useRef<HTMLDivElement>(null);
     const drag = useRef<{ pointer: number; dx: number; dy: number } | null>(null);
+
+    usePlaybackWakeLock(running);
 
     useEffect(() => {
         const fit = () => setPosition(previous => previous && widget.current ? clamp(previous, widget.current) : previous);
@@ -33,23 +43,78 @@ export default function AutoScroll({ menuOpen }: { menuOpen: boolean }) {
         return () => window.removeEventListener("resize", fit);
     }, []);
     useEffect(() => {
-        if (!running || menuOpen) return;
+        if (stopAt === null) return;
+        const timer = window.setTimeout(() => setStopAt(null), Math.max(0, stopAt - Date.now()));
+        return () => window.clearTimeout(timer);
+    }, [stopAt]);
+    useEffect(() => () => window.clearTimeout(repeatTimer.current), []);
+    useEffect(() => {
+        if (stopAt === null || menuOpen) return;
         let frame: number;
         let previous: number | undefined;
         let remainder = 0;
         const tick = (time: number) => {
+            if (Date.now() >= stopAt) {
+                setStopAt(null);
+                return;
+            }
             frame = requestAnimationFrame(tick);
             if (document.hidden || document.querySelector("dialog:modal")) { previous = undefined; return; }
             if (previous !== undefined) {
-                remainder += speed * Math.min((time - previous) / 1000, 0.1);
+                remainder += currentSpeed.current * Math.min((time - previous) / 1000, 0.1);
                 const pixels = Math.floor(remainder);
-                if (pixels) { remainder -= pixels; window.scrollBy({ top: pixels, behavior: "instant" }); }
+                if (pixels) {
+                    remainder -= pixels;
+                    if (window.dispatchEvent(new Event("auto-scroll-step", { cancelable: true }))) {
+                        window.scrollBy({ top: pixels, behavior: "instant" });
+                    }
+                }
             }
             previous = time;
         };
         frame = requestAnimationFrame(tick);
         return () => cancelAnimationFrame(frame);
-    }, [running, speed, menuOpen]);
+    }, [stopAt, menuOpen]);
+
+    function changeSpeed(direction: number) {
+        const next = Math.min(MAX_SPEED, Math.max(MIN_SPEED, currentSpeed.current + direction));
+        if (next === currentSpeed.current) return false;
+        currentSpeed.current = next;
+        setSpeed(next);
+        localStorage.setItem(SPEED_KEY, String(next));
+        return true;
+    }
+
+    function stopRepeating() {
+        window.clearTimeout(repeatTimer.current);
+    }
+
+    function startRepeating(event: PointerEvent<HTMLButtonElement>, direction: number) {
+        if (event.button !== 0 || !event.isPrimary) return;
+        stopRepeating();
+        repeated.current = false;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        const startedAt = event.timeStamp;
+        const repeat = () => {
+            repeated.current = true;
+            if (!changeSpeed(direction)) return;
+            const delay = Math.max(60, 250 - (performance.now() - startedAt - 450) * 0.08);
+            repeatTimer.current = window.setTimeout(repeat, delay);
+        };
+        repeatTimer.current = window.setTimeout(repeat, 450);
+    }
+
+    function speedButton(direction: number) {
+        const decrease = direction < 0;
+        return <button type="button" aria-label={decrease ? "Decrease scroll speed" : "Increase scroll speed"}
+            aria-disabled={speed === (decrease ? MIN_SPEED : MAX_SPEED)}
+            onPointerDown={event => startRepeating(event, direction)} onPointerUp={stopRepeating}
+            onPointerCancel={stopRepeating} onLostPointerCapture={stopRepeating}
+            onClick={event => {
+                if (event.detail === 0 || !repeated.current) changeSpeed(direction);
+                repeated.current = false;
+            }}>{decrease ? "−" : "+"}</button>;
+    }
 
     function move(next: Position) {
         if (!widget.current) return;
@@ -80,12 +145,14 @@ export default function AutoScroll({ menuOpen }: { menuOpen: boolean }) {
                     move({ x: rect.left + delta.x, y: rect.top + delta.y });
                 }}><span className="material-icons" aria-hidden="true">drag_indicator</span><span>Auto scroll</span></button>
             <button type="button" className="auto-scroll-toggle" onClick={() => {
-                if (!running) window.dispatchEvent(new Event("auto-scroll-start"));
-                setRunning(value => !value);
+                setStopAt(running ? null : Date.now() + SESSION_DURATION_MS);
             }}>{running ? "Stop" : "Start"}</button>
         </div>
-        <label className="auto-scroll-speed">Speed <input type="range" min="5" max="150" step="5" value={speed} onChange={event => {
-            const value = Number(event.target.value); setSpeed(value); localStorage.setItem(SPEED_KEY, String(value));
-        }} /><span>{speed}</span></label>
+        <div className="auto-scroll-speed" role="group" aria-label="Scroll speed">
+            <span>Speed</span>
+            {speedButton(-1)}
+            <output aria-label="Current scroll speed">{speed}</output>
+            {speedButton(1)}
+        </div>
     </div>, document.body);
 }

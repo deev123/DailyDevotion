@@ -139,5 +139,7 @@
 .auto-scroll-drag:active { cursor: grabbing; }
 .auto-scroll-toggle { min-height: 40px; padding: 4px 12px; border: 1px solid var(--border-subtle); border-radius: 6px; background: var(--background); color: inherit; cursor: pointer; }
 .auto-scroll-speed { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; }
-.auto-scroll-speed input { flex: 1; min-width: 0; }
-.auto-scroll-speed span { min-width: 2.5em; text-align: right; }
+.auto-scroll-speed span { margin-right: auto; }
+.auto-scroll-speed button { min-width: 40px; min-height: 40px; padding: 4px; border: 1px solid var(--border-subtle); border-radius: 6px; background: var(--background); color: inherit; font-size: 1rem; cursor: pointer; touch-action: manipulation; }
+.auto-scroll-speed button[aria-disabled="true"] { opacity: 0.55; cursor: default; }
+.auto-scroll-speed output { min-width: 2.5em; text-align: center; font-variant-numeric: tabular-nums; }

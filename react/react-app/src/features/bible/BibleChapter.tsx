@@ -15,7 +15,7 @@ type ReaderControls = {
     version: number | null;
     onNavigate: (index: number) => void;
     onVersion: (version: number) => void;
-    onReady: () => void;
+    onReady: (loaded: boolean) => void;
     onContinue: (index: number, generation: number) => void;
     onSwipe: (index: number) => void;
     swipeDirection?: number;
@@ -83,7 +83,7 @@ export default function BibleChapter({ id, references, reader }: { id: string; r
         return () => observer.disconnect();
     }, [reader.headerContainer]);
 
-    const notifyReady = useEffectEvent(() => reader.onReady());
+    const notifyReady = useEffectEvent(() => reader.onReady(ready));
     useEffect(() => {
         if (ready || error) notifyReady();
     }, [ready, error, reader.rangeEdge]);

@@ -41,8 +41,8 @@ export default function BibleReader({ active }: { active: boolean }) {
     const [swipeDirection, setSwipeDirection] = useState(0);
     const [resume, setResume] = useState<PlayerState & { index?: number }>({ open: false, playing: false });
     const [restorationCycle, setRestorationCycle] = useState(0);
-    const [loadedStart, setLoadedStart] = useState(-1);
-    const [loadedEnd, setLoadedEnd] = useState(-1);
+    const [loadedStart, setLoadedStart] = useState("");
+    const [loadedEnd, setLoadedEnd] = useState("");
     const [version, setVersion] = useState(initial.current.version);
     const [infinite, setInfinite] = useState(initial.infinite);
     const [references, setReferences] = useState<string[]>([]);
@@ -57,7 +57,6 @@ export default function BibleReader({ active }: { active: boolean }) {
     const activeRef = useRef(active);
     const canCapture = useRef(false);
     const restoreFrame = useRef<number | null>(null);
-    const loading = useRef(false);
     const [listError, setListError] = useState(false);
 
     const persist = useCallback(() => {
@@ -157,22 +156,22 @@ export default function BibleReader({ active }: { active: boolean }) {
         let timer: number | undefined;
         function capture() {
             if (!activeRef.current || !canCapture.current || pending.current || !root.current || document.querySelector("dialog:modal")) return;
+            const chapters = Array.from(root.current.querySelectorAll<HTMLElement>("[data-chapter-index]")).reverse();
+            const readingLine = (root.current.querySelector(".bible-sticky-header")?.getBoundingClientRect().bottom ?? 100) + 16;
+            const chapter = chapters.find(el => el.getBoundingClientRect().top <= readingLine) ?? chapters.at(-1);
+            if (!chapter) return;
+            const index = Number(chapter.dataset.chapterIndex);
+            setCurrentIndex(index);
+            if (!chapter.querySelector('[data-reader-ready="true"] .speech-integrated-text')) return;
+            const verses = Array.from(chapter.querySelectorAll<HTMLElement>(verseSelector)).filter(el => verseNumber(el));
             const saved = state.current.current;
-            const savedChapter = root.current.querySelector<HTMLElement>(`[data-chapter-index="${saved.index}"] [data-reader-ready="true"]`);
-            const savedVerse = savedChapter && Array.from(savedChapter.querySelectorAll<HTMLElement>(verseSelector)).find(el => verseNumber(el) === saved.verse);
+            const savedVerse = saved.index === index && verses.find(el => verseNumber(el) === saved.verse);
             // The header hiding or showing can change which verse is below it
             // without moving the text. Retain the same anchor in that case.
             if (savedVerse && Math.abs(savedVerse.getBoundingClientRect().top - saved.offset) < 1) return;
-            const chapters = Array.from(root.current.querySelectorAll<HTMLElement>("[data-chapter-index]"));
-            const readingLine = (root.current.querySelector(".bible-sticky-header")?.getBoundingClientRect().bottom ?? 100) + 16;
-            const chapter = chapters.find(el => (el.querySelector(".speech-integrated-text") ?? el).getBoundingClientRect().bottom > readingLine);
-            if (!chapter) return;
-            setCurrentIndex(Number(chapter.dataset.chapterIndex));
-            if (!chapter.querySelector('[data-reader-ready="true"] .speech-integrated-text')) return;
-            const verses = Array.from(chapter.querySelectorAll<HTMLElement>(verseSelector)).filter(el => verseNumber(el));
-            const visible = verses.find(el => el.getBoundingClientRect().bottom > readingLine);
+            const visible = verses.find(el => el.getBoundingClientRect().bottom > readingLine) ?? verses.at(-1);
             const position: ReadingPosition = {
-                index: Number(chapter.dataset.chapterIndex), verse: visible ? verseNumber(visible)! : "1",
+                index, verse: visible ? verseNumber(visible)! : "1",
                 offset: (visible ?? chapter).getBoundingClientRect().top, version: state.current.current.version,
             };
             state.current.current = position;
@@ -180,6 +179,7 @@ export default function BibleReader({ active }: { active: boolean }) {
             persist();
         }
         function beginUserScroll(event: Event) {
+            if (canCapture.current) return;
             if (document.querySelector("dialog:modal")) return;
             if ((event.target as Element)?.closest?.("dialog")) return;
             // Clicking a toolbar button does not mean the reading position moved.
@@ -188,7 +188,10 @@ export default function BibleReader({ active }: { active: boolean }) {
             if (event instanceof KeyboardEvent && !["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(event.key)) return;
             if (pending.current) {
                 const position = pending.current;
-                if (!root.current?.querySelector(`[data-chapter-index="${position.index}"] [data-reader-ready="true"][data-loaded-passage="${position.index}|${position.version}"]`)) return;
+                if (!root.current?.querySelector(`[data-chapter-index="${position.index}"] [data-reader-ready="true"][data-loaded-passage="${position.index}|${position.version}"]`)) {
+                    if (event.type === "auto-scroll-step") event.preventDefault();
+                    return;
+                }
                 pending.current = null;
                 if (restoreFrame.current !== null) cancelAnimationFrame(restoreFrame.current);
                 restoreFrame.current = null;
@@ -196,12 +199,14 @@ export default function BibleReader({ active }: { active: boolean }) {
             canCapture.current = true;
         }
         function onScroll() {
-            if (!canCapture.current || pending.current) return;
-            window.clearTimeout(timer);
-            timer = window.setTimeout(capture, 120);
+            if (!canCapture.current || pending.current || timer !== undefined) return;
+            timer = window.setTimeout(() => {
+                timer = undefined;
+                capture();
+            }, 120);
         }
         window.addEventListener("wheel", beginUserScroll, { passive: true });
-        window.addEventListener("auto-scroll-start", beginUserScroll);
+        window.addEventListener("auto-scroll-step", beginUserScroll);
         window.addEventListener("touchmove", beginUserScroll, { passive: true });
         window.addEventListener("keydown", beginUserScroll);
         window.addEventListener("pointerdown", beginUserScroll, { passive: true });
@@ -211,7 +216,7 @@ export default function BibleReader({ active }: { active: boolean }) {
         return () => {
             window.clearTimeout(timer);
             window.removeEventListener("wheel", beginUserScroll);
-            window.removeEventListener("auto-scroll-start", beginUserScroll);
+            window.removeEventListener("auto-scroll-step", beginUserScroll);
             window.removeEventListener("touchmove", beginUserScroll);
             window.removeEventListener("keydown", beginUserScroll);
             window.removeEventListener("pointerdown", beginUserScroll);
@@ -238,7 +243,6 @@ export default function BibleReader({ active }: { active: boolean }) {
         setStart(position.index);
         setEnd(position.index);
         setVersion(position.version);
-        loading.current = false;
         prependAnchor.current = null;
         persist();
         requestAnimationFrame(restore);
@@ -257,22 +261,15 @@ export default function BibleReader({ active }: { active: boolean }) {
         persist();
     }
 
-    const ready = useCallback(() => {
-        loading.current = false;
-        requestAnimationFrame(restore);
-    }, [restore]);
-
     useEffect(() => {
-        if (!active || !infinite || !sentinel.current || end >= references.length - 1) return;
+        if (!active || !infinite || !sentinel.current || loadedEnd !== `${end}|${version}` || end >= references.length - 1) return;
         const observer = new IntersectionObserver(entries => {
-            if (!entries[0].isIntersecting || loading.current || pending.current || loadedEnd !== end || document.querySelector("dialog:modal")) return;
-            if (!root.current?.querySelector(`[data-chapter-index="${end}"] .speech-integrated-text`)) return;
-            loading.current = true;
-            setEnd(previous => Math.min(previous + 1, references.length - 1));
+            if (!entries[0].isIntersecting || pending.current || document.querySelector("dialog:modal")) return;
+            setEnd(previous => previous === end ? end + 1 : previous);
         }, { rootMargin: "0px 0px 500px 0px" });
         observer.observe(sentinel.current);
         return () => observer.disconnect();
-    }, [active, infinite, end, references.length, loadedEnd, restorationCycle]);
+    }, [active, infinite, end, references.length, loadedEnd, restorationCycle, version]);
 
     // Preserve the visible text when inserting a chapter above it, including
     // the later height change when the fetched chapter replaces its placeholder.
@@ -300,13 +297,12 @@ export default function BibleReader({ active }: { active: boolean }) {
     }, [start]);
 
     const loadPrevious = useCallback(() => {
-        if (start <= 0 || loading.current || pending.current || loadedStart !== start || document.querySelector("dialog:modal")) return;
+        if (start <= 0 || prependAnchor.current || pending.current || loadedStart !== `${start}|${version}` || document.querySelector("dialog:modal")) return;
         const chapter = root.current?.querySelector<HTMLElement>(`[data-chapter-index="${start}"]`);
         if (!chapter?.querySelector(".speech-integrated-text")) return;
         prependAnchor.current = { index: start, top: chapter.getBoundingClientRect().top };
-        loading.current = true;
-        setStart(previous => previous - 1);
-    }, [start, loadedStart]);
+        setStart(previous => previous === start ? start - 1 : previous);
+    }, [start, loadedStart, version]);
 
     useEffect(() => {
         if (!active || !infinite || start <= 0 || !previousSentinel.current) return;
@@ -345,10 +341,10 @@ export default function BibleReader({ active }: { active: boolean }) {
                         onSwipe: next => {
                             navigate({ index: next, verse: "1", offset: 130, version: state.current.current.version }, false);
                             setSwipeDirection(next > index ? 1 : -1);
-                        }, onReady: () => {
-                        if (index === start) setLoadedStart(index);
-                        if (index === end) setLoadedEnd(index);
-                        if (index === start || index === end) ready(); else restore();
+                        }, onReady: loaded => {
+                        if (loaded && index === start) setLoadedStart(`${index}|${version}`);
+                        if (loaded && index === end) setLoadedEnd(`${index}|${version}`);
+                        if (index === start || index === end) requestAnimationFrame(restore); else restore();
                     }, resume: index === (resume.index ?? start) ? resume : undefined,
                         onContinue: (next, generation) => {
                             const position = { index: next, verse: "1", offset: 130, version: state.current.current.version };
