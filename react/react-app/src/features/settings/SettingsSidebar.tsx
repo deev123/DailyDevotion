@@ -1,3 +1,5 @@
+import NavigationIcon from "../../components/NavigationIcon";
+import { currentSectionTitle, sectionLabel } from "../../app/sectionLabels"
 import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import ColourPicker from "./ColourPicker.tsx"
@@ -128,14 +130,10 @@ function SettingsSidebar({ onOpenChange, onNavigate, components }: { onOpenChang
     }
 
     function getContents() {
-        return components.map(component => {
-            const section = document.getElementById(`contents-${component.id}`);
-            const fallback = { passage2: "Passage", notebox: "Notes", videoPlaylist: "Video playlist", catechism: "Catechism", psalter: "Psalter", pdfReader: "PDF reader", audioPlayer: "Audio player", verseGame: "Verse Finder Game (experimental)", verseFlashcard: "Verse flashcard (experimental)" }[component.type];
-            const selector = component.type === "notebox" ? ".notes-header h2" : component.type === "pdfReader" ? ".pdf-title-button" : ".passage-header .title-select > span:first-child";
-            const labelElement = section?.querySelector(selector);
-            const label = (labelElement?.classList.contains("overflow-label") ? labelElement.getAttribute("title") : labelElement?.textContent)?.trim();
-            return { id: component.id, label: label && label !== "Choose a PDF" && !label.startsWith("Select ") ? label : fallback };
-        });
+        return components.map(component => ({
+            id: component.id,
+            label: sectionLabel(component, currentSectionTitle(component)),
+        }));
     }
 
     function goToSection(id: string, label: string) {
@@ -206,12 +204,12 @@ function SettingsSidebar({ onOpenChange, onNavigate, components }: { onOpenChang
     <>
             {autoScroll && <AutoScroll menuOpen={open} />}
             <button
-                className="material-icons hamburger-button"
+                className="hamburger-button"
                 aria-label="Menu"
                 aria-expanded={open}
                 onClick={(e) => { e.stopPropagation(); toggleSidebar(); }}
             >
-                {open ? "close" : "menu"}
+                <NavigationIcon name={open ? "close" : "menu"} />
             </button>
 
         {(open || closing) && createPortal(
@@ -245,10 +243,10 @@ function SettingsSidebar({ onOpenChange, onNavigate, components }: { onOpenChang
                     <div className="settings-sidebar-header">
                         <span>Menu</span>
                         <button
-                            className="material-icons hamburger-button"
+                            className="hamburger-button"
                             aria-label="Close menu"
                             onClick={() => closeSidebar()}
-                        >close</button>
+                        ><NavigationIcon name="close" /></button>
                     </div>
 
                     <nav className="contents-nav" aria-label="Contents">

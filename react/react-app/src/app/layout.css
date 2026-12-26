@@ -33,6 +33,8 @@
 .layout-section { box-sizing: border-box; width: min(100%, 350px); margin-bottom: 16px; border: 1px solid var(--outline); border-radius: 10px; scroll-margin-top: 60px; }
 .layout-section:focus { outline: none; }
 .layout-section-toggle { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 12px; border: 0; border-radius: 9px; background: var(--accent1); color: var(--text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.layout-section-toggle span:first-child { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.layout-section-toggle svg { flex-shrink: 0; }
 .layout-section-toggle:hover { background: var(--surface-hover); }
 .layout-section-toggle:focus-visible { outline: 2px solid var(--text); outline-offset: -3px; }
 .layout-section-content { padding: 12px; }
@@ -45,7 +47,7 @@
 .contents-nav button {
   display: block; width: 100%; padding: 10px; text-align: left;
   background: none; color: var(--text); border: 0; border-radius: 6px;
-  font-size: 0.9rem; line-height: 1.4; cursor: pointer; overflow-wrap: anywhere;
+  font-size: 0.9rem; line-height: 1.4; cursor: pointer; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
 .contents-nav button:hover { background: var(--surface-hover); }
 .contents-nav p { color: var(--text-muted); font-size: 0.875rem; }

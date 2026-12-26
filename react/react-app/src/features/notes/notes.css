@@ -10,6 +10,8 @@
   padding: 8px 0;
   margin: 0;
   min-width: 0;
+  max-height: min(4.2em, 22dvh);
+  overflow-y: auto;
   font-size: 1.05rem;
   font-weight: 600;
   line-height: 1.4;
@@ -56,3 +58,38 @@
   text-decoration: line-through #363636 1rem;
 }
 
+
+#notes-panel {
+  position: fixed;
+  inset: 48px 0 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 18px 18px;
+}
+
+#notes-panel > :first-child { margin-top: 18px; }
+
+/* This scrollport already starts below the app bar. */
+#notes-panel .notes-header {
+  top: 0;
+}
+
+#notes-panel[hidden] { display: none; }
+#notes-panel > * { flex-shrink: 0; }
+#notes-panel .notes-header h2 { flex: 1; }
+#notes-panel .notes-content {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-height: 3em;
+}
+
+#notes-panel .notes-save-warning {
+  position: sticky;
+  bottom: 0;
+  z-index: 11;
+  box-sizing: border-box;
+  background: var(--background);
+  border: 2px solid var(--outline);
+  border-radius: 8px;
+  padding: 10px;
+}

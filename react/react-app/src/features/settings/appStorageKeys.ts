@@ -2,7 +2,7 @@ import { catechisms } from "../catechism/catechisms.ts";
 
 const appKeys = [
     "autoScrollEnabled", "autoScrollSpeed", "autoScrollPosition",
-    "activeAppTab", "devotionScrollY", "lookupBibleState",
+    "activeAppTab", "notebook", "notebookScrollY", "devotionScrollY", "lookupBibleState",
     "componentsConfig", "collapsedLayoutSections", "streak", "themeBackground", "themeText", "themePreset",
     "themeCustomBackground", "themeCustomText", "themeFont", "themeFontSize", "themeLetterSpacing", "defaultSpeechVoice", "defaultBibleVersion",
 ];

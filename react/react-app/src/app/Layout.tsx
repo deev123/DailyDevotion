@@ -1,3 +1,6 @@
+import { currentSectionTitle, readCollapsedSections, savedSectionTitle, sectionLabel } from "./sectionLabels"
+import LayoutSection from "./LayoutSection"
+import { layoutOptions as makeLayoutOptions } from "./layoutOptions"
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { parseStoredLayout, migrateLegacyPassageIndices, type ComponentConfig } from "./layoutStorage.ts";
 import IntegratedSpeechPassage from "../features/bible/IntegratedSpeechPassage.tsx"
@@ -6,7 +9,8 @@ import VideoPlaylist from "../features/video/VideoPlaylist.tsx"
 import Psalter from "../features/psalter/Psalter.tsx"
 import Catechism from "../features/catechism/Catechism.tsx"
 import BibleReader from "../features/bible/BibleReader.tsx"
-import Header from "./Header.tsx"
+import NotesPanel from "../features/notes/NotesPanel.tsx"
+import Header, { type AppTab } from "./Header.tsx"
 import Menu from "../components/Menu.tsx"
 import VerseFlashcard from "../features/flashcard/VerseFlashcard.tsx"
 import VerseGame from "../features/versegame/VerseGame.tsx"
@@ -32,29 +36,27 @@ const componentsConfigDefault: Component_t[] = [
     }
 ];
 
-function sectionLabel(component: Component_t): string {
-    if (component.type === "passage2") return component.list.replace(/\.txt$/i, "").replace(/[_-]+/g, " ");
-    return { notebox: "Notes", videoPlaylist: "Video playlist", catechism: "Catechism", psalter: "Psalter", pdfReader: "PDF reader", audioPlayer: "Audio player", verseGame: "Verse Finder Game", verseFlashcard: "Verse flashcard" }[component.type];
-}
-
 function Layout(){
     useLayoutEffect(() => {
         const previous = window.history.scrollRestoration;
         window.history.scrollRestoration = "manual";
         return () => { window.history.scrollRestoration = previous; };
     }, []);
-    const [activeTab, setActiveTab] = useState<"bible" | "devotion">(() => localStorage.getItem("activeAppTab") === "bible" ? "bible" : "devotion");
+    const [activeTab, setActiveTab] = useState<AppTab>(() => {
+        const tab = localStorage.getItem("activeAppTab");
+        return tab === "bible" || tab === "notes" ? tab : "devotion";
+    });
     const positions = useRef<Record<string, number>>({
         bible: 0,
         devotion: Math.max(0, Number(localStorage.getItem("devotionScrollY")) || 0),
     });
     const restoring = useRef(false);
-    function switchTab(tab: "bible" | "devotion") {
+    function switchTab(tab: AppTab) {
         if (tab === activeTab) return;
         window.dispatchEvent(new Event("reading-position-save"));
         positions.current[activeTab] = window.scrollY;
         if (activeTab === "devotion") localStorage.setItem("devotionScrollY", String(window.scrollY));
-        localStorage.setItem("activeAppTab", tab);
+        try { localStorage.setItem("activeAppTab", tab); } catch { /* Allow navigation when storage is full. */ }
         setActiveTab(tab);
     }
     useLayoutEffect(() => {
@@ -95,18 +97,30 @@ function Layout(){
     
     const [storedLayout] = useState(() => parseStoredLayout(localStorage.getItem("componentsConfig")));
     const [componentsConfig, setComponentsConfig] = useState<Component_t[]>(storedLayout?.components ?? componentsConfigDefault);
-    const [collapsedSections, setCollapsedSections] = useState<Set<string>>(() => {
-        try {
-            const saved: unknown = JSON.parse(localStorage.getItem("collapsedLayoutSections") ?? "[]");
-            return new Set(Array.isArray(saved) ? saved.filter((id): id is string => typeof id === "string") : []);
-        } catch { return new Set(); }
-    });
+    const [collapsedSections, setCollapsedSections] = useState(readCollapsedSections);
 
-    function toggleSection(id: string) {
+    useEffect(() => {
+        let cancelled = false;
+        for (const component of componentsConfig) {
+            if (collapsedSections.get(component.id) !== "") continue;
+            savedSectionTitle(component).then(title => {
+                if (!title || cancelled) return;
+                setCollapsedSections(previous => previous.get(component.id) === ""
+                    ? new Map(previous).set(component.id, title) : previous);
+            }).catch(() => { /* The section type remains available offline. */ });
+        }
+        return () => { cancelled = true; };
+    }, [componentsConfig, collapsedSections]);
+
+    useEffect(() => {
+        try { localStorage.setItem("collapsedLayoutSections", JSON.stringify(Object.fromEntries(collapsedSections))); }
+        catch { /* Keep the choice for this session. */ }
+    }, [collapsedSections]);
+
+    function toggleSection(id: string, title = "") {
         setCollapsedSections(previous => {
-            const next = new Set(previous);
-            if (next.has(id)) next.delete(id); else next.add(id);
-            try { localStorage.setItem("collapsedLayoutSections", JSON.stringify([...next])); } catch { /* Keep the choice for this session. */ }
+            const next = new Map(previous);
+            if (next.has(id)) next.delete(id); else next.set(id, title);
             return next;
         });
     }
@@ -121,42 +135,6 @@ function Layout(){
         migrateLegacyPassageIndices(localStorage, storedLayout.legacyPassageIds);
         if (storedLayout.changed) localStorage.setItem("componentsConfig", JSON.stringify(storedLayout.migratedEntries));
     }, [storedLayout]);
-
-    function moveUp(id: string)
-    {
-        setComponentsConfig( prev => {
-            const index = prev.findIndex(c => c.id === id);
-            if (index <= 0 || index === -1) return prev;
-
-            // copy the list
-            const newList = [...prev];
-            // swap indexes
-            let temp = newList[index -1];
-            newList[index -1] = newList[index];
-            newList[index] = temp;
-            // save the config list
-            saveComponentsConfig(newList);
-            return newList;
-        });
-    }
-
-    function moveDown(id: string)
-    {
-        setComponentsConfig( prev => {
-            const index = prev.findIndex(c => c.id === id);
-            if (index >= prev.length - 1 || index === -1) return prev;
-
-            // copy the list
-            const newList = [...prev];
-            // swap indexes
-            let temp = newList[index +1];
-            newList[index +1] = newList[index];
-            newList[index] = temp;
-            // save the config list
-            saveComponentsConfig(newList);
-            return newList;
-        });
-    }
 
     async function deleteComponent(id: string)
     {
@@ -259,7 +237,7 @@ function Layout(){
 
     // addComponent takes a component_t config object as an argmunet to add to layout
     // these menu options define the configs to pass for each type of component
-    let addElementOptions = [
+    const addElementOptions = [
     {
         label: "Verse flashcard (experimental)",
         action: () => addComponent({ type: "verseFlashcard", id: generateId() })
@@ -332,8 +310,9 @@ function Layout(){
     }];
 
     // wraps the layout; the settings button is fixed-position so it floats over everything
-    let elements = <div>
+    const elements = <div>
         <Header components={componentsConfig} activeTab={activeTab} onTabChange={switchTab}/>
+        <NotesPanel active={activeTab === "notes"} />
         <div id="bible-panel" role="tabpanel" aria-labelledby="bible-tab" hidden={activeTab !== "bible"} className="container">
             <BibleReader active={activeTab === "bible"} />
         </div>
@@ -342,22 +321,10 @@ function Layout(){
         {
             componentsConfig.map((c: Component_t) => {
 
-            const layoutOptions = [
-                {
-                    label: "Move Up",
-                    action: () => moveUp(c.id)
-                },
-                {
-                    label: "Move Down",
-                    action: () => moveDown(c.id)
-                },
-                {
-                    label: "Delete",
-                    action: () => deleteComponent(c.id)
-                }
-            ];
-
-            // console.log(layoutControls);
+            const layoutOptions = makeLayoutOptions(componentsConfig, c, next => {
+                saveComponentsConfig(next);
+                setComponentsConfig(next);
+            }, () => deleteComponent(c.id));
 
             let content;
             switch(c.type){
@@ -391,15 +358,10 @@ function Layout(){
                     content = <Catechism layoutOptions={layoutOptions} id={c.id} list={c.list}/>;
                     break;
                 }
-            const collapsed = collapsedSections.has(c.id);
-            const label = sectionLabel(c);
-            return <div className="layout-section" id={`contents-${c.id}`} role="region" aria-label={label} tabIndex={-1} key={c.id}>
-                <button type="button" className="layout-section-toggle" aria-expanded={!collapsed}
-                    aria-controls={`${c.id}-layout-content`} onClick={() => toggleSection(c.id)}>
-                    <span>{label}</span><span className="material-icons" aria-hidden="true">{collapsed ? "expand_more" : "expand_less"}</span>
-                </button>
-                <div id={`${c.id}-layout-content`} className="layout-section-content" hidden={collapsed}>{!collapsed && content}</div>
-            </div>;
+            return <LayoutSection key={c.id} id={c.id} label={sectionLabel(c, collapsedSections.get(c.id))}
+                collapsed={collapsedSections.has(c.id)} onToggle={() => toggleSection(c.id, currentSectionTitle(c))}>
+                {content}
+            </LayoutSection>;
             })
         }
         <section className="add-component-container">

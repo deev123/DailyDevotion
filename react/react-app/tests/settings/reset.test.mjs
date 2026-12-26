@@ -30,6 +30,8 @@ test('a corrupt layout still allows reset without wiping unrelated storage', () 
     assert.deepEqual(remainingAfterReset({
         componentsConfig: '{',
         themeText: '#fff',
+        notebook: "notes",
+        notebookScrollY: "70",
         'bibleApiCache:chapter': 'cached',
         comp_123_text: 'note',
         lookupBible_12_voice: 'voice',

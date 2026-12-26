@@ -1,11 +1,6 @@
-import type { MenuOption } from "../../components/Menu.tsx" // import type important for importing types
-import Menu from "../../components/Menu.tsx"
-import { useState, useEffect, useRef } from "react"
-
-type NoteBoxProps = {
-    layoutOptions: MenuOption[],
-    id: string
-}
+import NavigationIcon from "../../components/NavigationIcon";
+import Menu, { type MenuOption } from "../../components/Menu.tsx"
+import { useLayoutEffect, useRef, useState } from "react"
 
 const states = {
     visible: "visibility",
@@ -13,111 +8,72 @@ const states = {
     locked: "lock"
 };
 
-function NoteBox({ layoutOptions, id }: NoteBoxProps){
+export type NoteContent = { title: string; body: string; state?: string };
 
-    // add additional options to menu if needed:
-    // const menuOptions = [...layoutOptions, ...extraOptions];
-    // console.log(layoutOptions);
+type NoteBoxProps = {
+    layoutOptions: MenuOption[];
+    id: string;
+    note?: NoteContent;
+    onChange?: (changes: Partial<NoteContent>) => void;
+};
 
-    // editables stored as refs since react's autorenderer isnt suitable for editable content
-    // content is loaded once and then saved when edited
-    let titleRef = useRef<HTMLDivElement>(null);
-    let textRef = useRef<HTMLDivElement>(null);
-    let [state, setState] = useState(localStorage.getItem(id + "_state") || states.visible)
-    
-    // applyState() to set these correctly
-    let isEditing = useRef(false);
-    let isHidden = useRef(false);
+function NoteBox({ layoutOptions, id, note, onChange }: NoteBoxProps) {
+    const titleRef = useRef<HTMLHeadingElement>(null);
+    const textRef = useRef<HTMLDivElement>(null);
+    const [state, setState] = useState(() => (note ? note.state : localStorage.getItem(id + "_state")) || states.visible);
+    const initial = useRef(note);
+    const editable = state !== states.visible ? false : note ? "plaintext-only" : true;
 
-    // incase needed
-    // shouldnt use
-    function load() {    
-        if(titleRef.current && textRef.current) {
-            titleRef.current.innerHTML = localStorage.getItem(id + "_title") || "Notes";
-            textRef.current.innerHTML = localStorage.getItem(id + "_text") || "<br>";
+    // Seed the editor only on mount. Replacing its contents while typing moves the caret.
+    useLayoutEffect(() => {
+        const title = titleRef.current;
+        const text = textRef.current;
+        if (!title || !text) return;
+        if (initial.current) {
+            title.textContent = initial.current.title;
+            text.textContent = initial.current.body;
+        } else {
+            // Daily widgets store formatted HTML. Notebook entries are plain text.
+            title.innerHTML = localStorage.getItem(id + "_title") || "Notes";
+            text.innerHTML = localStorage.getItem(id + "_text") || "<br>";
         }
-        setState(() => localStorage.getItem(id + "_state") || states.visible);
-    }
-
-    // save all variables
-    function save() {
-        if(titleRef.current && textRef.current) {
-            localStorage.setItem(id + "_title", titleRef.current.innerHTML);
-            localStorage.setItem(id + "_text", textRef.current.innerHTML);
-        }
-        localStorage.setItem(id + "_state", state);
-       
-    }
-
-    useEffect(() => {
-        load(); // load state from localStorage and set innerHTML of editable elements
-        //applyState(); // done every render
-    }, [])
-
-    useEffect(() => {
-        save();
-        // applyState();
-    }, [state]) // if state changes then save. saved when content is edited too. see below
+    }, [id]);
 
     function cycleState() {
-        switch(state){
-            case states.hidden:
-                setState(states.visible);
-                break;
-            case states.visible:
-                setState(states.locked);
-                break;
-            case states.locked:
-                setState(states.hidden);
-                break;
-            default:
-                console.warn("A notebox state was corrupt. using state = visible fallback");
-                setState(states.visible);
-                break;
-        }
-        // applyState(); // done by useEffect
-        save();
+        const next = state === states.visible ? states.locked : state === states.locked ? states.hidden : states.visible;
+        setState(next);
+        if (onChange) onChange({ state: next });
+        else localStorage.setItem(id + "_state", next);
     }
 
-    function applyState() {
-
-        switch(state){
-            case states.hidden:
-                isEditing.current = false;
-                isHidden.current = true;
-                break;
-            case states.visible:
-                isEditing.current = true;
-                isHidden.current = false;
-                break;
-            case states.locked:
-                isEditing.current = false;
-                isHidden.current = false;
-                break;
-        }
-    }
-
-    // set isEditing and visibility based on state before rendering
-    // moved to useEffect
-    applyState();
-
-    return (
-    <section>
+    return <section>
         <div className="notes-container">
             <div className="notes-header">
-                <h2 ref={titleRef} contentEditable={isEditing.current} onInput={() => {save();}} ></h2>
+                <h2 ref={titleRef} contentEditable={editable} onInput={event => {
+                    if (onChange) onChange({ title: event.currentTarget.innerText });
+                    else localStorage.setItem(id + "_title", event.currentTarget.innerHTML);
+                }} onKeyDown={event => {
+                    if (!note || event.key !== "Enter" || event.nativeEvent.isComposing) return;
+                    event.preventDefault();
+                    textRef.current?.focus();
+                }} />
                 <div className="notes-header-buttons">
-                    <button className="material-icons icon-button notes-edit-button" onClick={cycleState}>{state}</button>
+                    <button className="icon-button notes-edit-button" onClick={cycleState}
+                        aria-label={state === states.visible ? "Lock note" : state === states.locked ? "Hide note" : "Show note"}>
+                        <NavigationIcon name={state === states.locked ? "lock" : state === states.hidden ? "visibility_off" : "visibility"} />
+                    </button>
                     <Menu options={layoutOptions}>
                         <button className="dots-button">⋮</button>
                     </Menu>
                 </div>
             </div>
-            <div ref={textRef} className={"notes-content" + ((isHidden.current ? " hide-text" : ""))} contentEditable={isEditing.current} onInput={() => {save();}} >
-            </div>
+            <div ref={textRef} className={"notes-content" + (state === states.hidden ? " hide-text" : "")}
+                contentEditable={editable} onInput={event => {
+                    if (onChange) onChange({ body: event.currentTarget.innerText });
+                    else localStorage.setItem(id + "_text", event.currentTarget.innerHTML);
+                }} />
         </div>
-    </section>
-    )
+    </section>;
 }
 
 export default NoteBox
