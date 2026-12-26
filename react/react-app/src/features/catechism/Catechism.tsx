@@ -1,3 +1,4 @@
+import { catechisms } from "./catechisms";
 import { dismissDialogOnOutsideClick } from "../../components/dialogDismiss";
 import type { MenuOption } from "../../components/Menu.tsx" // import type important for importing types
 import Menu from "../../components/Menu.tsx"
@@ -34,12 +35,6 @@ const proofBooks: Record<string, string> = {
     "1Tim": "1 Timothy", "2Tim": "2 Timothy", Titus: "Titus", Phlm: "Philemon", Heb: "Hebrews", Jas: "James",
     "1Pet": "1 Peter", "2Pet": "2 Peter", "1John": "1 John", "2John": "2 John", "3John": "3 John", Jude: "Jude", Rev: "Revelation"
 };
-
-const catechisms = [
-    { label: "Heidelberg Catechism", file: "Heidelberg_Catechism.json" },
-    { label: "Westminster Shorter Catechism", file: "Westminster_Shorter_Catechism.json" },
-    { label: "Westminster Larger Catechism", file: "Westminster_Larger_Catechism.json" }
-];
 
 function proofReference(reference: string) {
     const parts = reference.split("-");
