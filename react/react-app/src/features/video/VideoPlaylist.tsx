@@ -1,3 +1,5 @@
+import { appStorage } from "../../storage/manager.ts";
+import { componentKey, type AppKey, type Field } from "../../storage/keys.ts";
 import type { MenuOption } from "../../components/Menu.tsx"
 import Menu from "../../components/Menu.tsx"
 import ListPicker from "../../components/ListPicker.tsx"
@@ -7,16 +9,16 @@ import type { VideoEntry } from "../../app/layoutStorage.ts"
 
 type VideoPlaylistProps = { layoutOptions: MenuOption[]; id: string; list: string | VideoEntry[] };
 
-function readIndex(key: string): number {
+function readIndex(key: AppKey): number {
     try {
-        const value: unknown = JSON.parse(localStorage.getItem(key) ?? "0");
+        const value: unknown = JSON.parse(appStorage.getItem(key) ?? "0");
         return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : 0;
     } catch { return 0; }
 }
 
 function readCustomVideos(id: string): VideoEntry[] {
     try {
-        const value: unknown = JSON.parse(localStorage.getItem(id + "_customVideos") ?? "[]");
+        const value: unknown = JSON.parse(appStorage.getItem(componentKey(id, "customVideos")) ?? "[]");
         return Array.isArray(value) ? value.filter((item): item is VideoEntry =>
             item && typeof item.title === "string" && typeof item.videoId === "string" && /^[\w-]{11}$/.test(item.videoId)) : [];
     } catch { return []; }
@@ -69,11 +71,11 @@ function csvField(value: string): string {
 }
 
 function VideoPlaylist({ layoutOptions, id, list }: VideoPlaylistProps) {
-    const [index, setIndex] = useState(() => readIndex(id + "_index"));
-    const [customIndex, setCustomIndex] = useState(() => readIndex(id + "_customVideoIndex"));
+    const [index, setIndex] = useState(() => readIndex(componentKey(id, "index")));
+    const [customIndex, setCustomIndex] = useState(() => readIndex(componentKey(id, "customVideoIndex")));
     const [customVideos, setCustomVideos] = useState(() => readCustomVideos(id));
     const [custom, setCustom] = useState(() => {
-        try { return localStorage.getItem(id + "_videoPlaylist") === "custom"; } catch { return false; }
+        try { return appStorage.getItem(componentKey(id, "videoPlaylist")) === "custom"; } catch { return false; }
     });
     const [videos, setVideos] = useState<VideoEntry[]>([]);
     const [editing, setEditing] = useState(false);
@@ -83,21 +85,21 @@ function VideoPlaylist({ layoutOptions, id, list }: VideoPlaylistProps) {
     const [title, setTitle] = useState("");
     const [error, setError] = useState("");
 
-    function save(key: string, value: string) {
-        try { localStorage.setItem(id + key, value); return true; }
+    function save(key: Field, value: string) {
+        try { appStorage.setItem(componentKey(id, key), value); return true; }
         catch { setError("Your playlist could not be saved on this device."); return false; }
     }
     function selectCustom(next: boolean) {
         setCustom(next);
         setEditing(false);
         setError("");
-        save("_videoPlaylist", next ? "custom" : "bible");
+        save("videoPlaylist", next ? "custom" : "bible");
     }
     function updateCustom(next: VideoEntry[], nextIndex: number) {
         setCustomVideos(next);
         setCustomIndex(nextIndex);
-        const savedVideos = save("_customVideos", JSON.stringify(next));
-        const savedIndex = save("_customVideoIndex", JSON.stringify(nextIndex));
+        const savedVideos = save("customVideos", JSON.stringify(next));
+        const savedIndex = save("customVideoIndex", JSON.stringify(nextIndex));
         return savedVideos && savedIndex;
     }
     function addVideo() {
@@ -155,7 +157,7 @@ function VideoPlaylist({ layoutOptions, id, list }: VideoPlaylistProps) {
 
     useEffect(() => {
         // The index marks the component as present for player cleanup.
-        try { localStorage.setItem(id + "_index", JSON.stringify(index)); } catch { /* Storage may be unavailable. */ }
+        try { appStorage.setItem(componentKey(id, "index"), JSON.stringify(index)); } catch { /* Storage may be unavailable. */ }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [id]);
 
@@ -183,8 +185,8 @@ function VideoPlaylist({ layoutOptions, id, list }: VideoPlaylistProps) {
         <div className="passage-header">
             <ListPicker title="Select video" options={activeVideos.map((item, i) => ({ value: i, label: item.title }))}
                 value={activeIndex} onChange={nextIndex => {
-                    if (custom) { setCustomIndex(nextIndex); save("_customVideoIndex", JSON.stringify(nextIndex)); }
-                    else { setIndex(nextIndex); save("_index", JSON.stringify(nextIndex)); }
+                    if (custom) { setCustomIndex(nextIndex); save("customVideoIndex", JSON.stringify(nextIndex)); }
+                    else { setIndex(nextIndex); save("index", JSON.stringify(nextIndex)); }
                 }} />
             <div><Menu options={layoutOptions}><button className="dots-button" aria-label="Playlist options">⋮</button></Menu></div>
         </div>

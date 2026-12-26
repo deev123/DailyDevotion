@@ -1,0 +1,66 @@
+// Independent contract: do not generate these destinations from the application registry.
+// Each row is [old key, expected physical key, value].
+export const globals = [
+    ['activeAppTab', 'dd:navigation:activeTab', 'notes'],
+    ['componentsConfig', 'dd:layout:daily:components', JSON.stringify([
+        { id: 'journal', type: 'notebox' },
+        { id: 'reading', type: 'passage', list: 'Psalms.txt' },
+        { id: 'custom', type: 'videoPlaylist', list: [{ title: 'One', videoId: 'abc' }] },
+        { id: 'future', type: 'unknown', extra: true },
+    ])],
+    ['collapsedLayoutSections', 'dd:layout:daily:collapsed', '{"journal":"Study notes"}'],
+    ['devotionScrollY', 'dd:layout:daily:scrollY', '490'],
+    ['notebookScrollY', 'dd:layout:notes:scrollY', '123'],
+    ['lookupBibleState', 'dd:bible:state', JSON.stringify({
+        current: { index: 56, verse: '6', offset: 119, version: 111 },
+        history: [{ index: 2, verse: '3', offset: 111, version: 3034 }], infinite: true,
+    })],
+    ['streak', 'dd:streak:record', '{"count":48,"lastDate":1798300800000}'],
+    ['defaultBibleVersion', 'dd:settings:bible:version', '3034'],
+    ['defaultSpeechVoice', 'dd:settings:speech:voice', 'English UK'],
+    ['autoScrollEnabled', 'dd:settings:autoScroll:enabled', 'true'],
+    ['autoScrollPosition', 'dd:settings:autoScroll:position', '{"x":31,"y":55}'],
+    ['autoScrollSpeed', 'dd:settings:autoScroll:speed', '1.25'],
+    ['themeBackground', 'dd:settings:theme:background', '#123456'],
+    ['themeText', 'dd:settings:theme:text', '#ffffff'],
+    ['themePreset', 'dd:settings:theme:preset', 'custom'],
+    ['themeCustomBackground', 'dd:settings:theme:customBackground', '#112233'],
+    ['themeCustomText', 'dd:settings:theme:customText', '#eeeeee'],
+    ['themeFont', 'dd:settings:font:family', 'opendyslexic'],
+    ['themeFontSize', 'dd:settings:font:size', '130'],
+    ['themeLetterSpacing', 'dd:settings:font:letterSpacing', '-0.02'],
+];
+
+export const components = [
+    ['journal_title', 'dd:note:journal:title', '<b>Sunday</b> notes'],
+    ['journal_text', 'dd:note:journal:text', '<div>ἀγάπη &amp; שלום</div><br>'],
+    ['journal_state', 'dd:note:journal:state', 'lock'],
+    ['section1_index', 'dd:reader:section1:index', '0'],
+    ['section2_version', 'dd:reader:section2:version', '"3034"'],
+    ['lookupBible_voice', 'dd:reader:lookupBible:voice', 'English'],
+    ['lookupBible_56_speechRate', 'dd:reader:lookupBible_56:speechRate', '1.15'],
+    ['comp_p_speechPosition', 'dd:reader:comp_p:speechPosition', '{"passageKey":"12|111","position":9}'],
+    ['comp_p_speechFollow', 'dd:reader:comp_p:speechFollow', 'false'],
+    ['comp_p_speechContinue', 'dd:reader:comp_p:speechContinue', 'true'],
+    ['custom_videoPositions', 'dd:video:custom:videoPositions', '{"abc":2.25}'],
+    ['custom_videoPlaylist', 'dd:video:custom:videoPlaylist', 'custom'],
+    ['custom_customVideos', 'dd:video:custom:customVideos', '[{"title":"Study","videoId":"abc"}]'],
+    ['custom_customVideoIndex', 'dd:video:custom:customVideoIndex', '7'],
+    ['comp_pdf_pdfSections', 'dd:pdf:comp_pdf:pdfSections', '{"page":false,"zoom":1.5}'],
+    ['comp_sound_audioRate', 'dd:audio:comp_sound:audioRate', '0.8'],
+    ['comp_cards_flashcard', 'dd:flashcard:comp_cards:flashcard', '{"first":1,"last":10}'],
+    ['comp_song_tune', 'dd:psalter:comp_song:tune', 'Psalm 1.mp3'],
+    ['comp_song_tuneSpeed', 'dd:psalter:comp_song:tuneSpeed', '1.5'],
+    ['comp_cat_catechism', 'dd:catechism:comp_cat:catechism', 'Heidelberg_Catechism.json'],
+    ['ddNote:a_collapsed', 'dd:note:a:collapsed', 'true'],
+];
+export const books = ['Heidelberg_Catechism.json', 'Westminster_Larger_Catechism.json', 'Westminster_Shorter_Catechism.json'];
+export const rows = [
+    ...globals, ...components,
+    ...books.map((book, i) => ['comp_cat_index_' + book, 'dd:catechism:comp_cat:index:' + book, String(i + 1)]),
+    ['reading', 'dd:reader:reading:index', '22'],
+    ['bibleApiCache:bookTitles:111', 'dd:cache:bible:bookTitles:111', '{"expires":900,"entries":[["GEN","Genesis"]]}'],
+    ['ddNote:a_title', 'dd:note:a:title', 'Personal'],
+    ['ddNote:a_text', 'dd:note:a:text', 'First line\nSecond line'],
+    ['ddNote:a_state', 'dd:note:a:state', 'visibility_off'],
+];

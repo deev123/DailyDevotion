@@ -1,3 +1,5 @@
+import { appStorage } from "../../storage/manager.ts";
+import { componentKey } from "../../storage/keys.ts";
 export type PdfSections = {
     page: boolean;
     text: boolean;
@@ -12,7 +14,7 @@ const defaults: PdfSections = { page: true, text: false, showPage: true, showTex
 
 export function loadPdfSections(id: string): PdfSections {
     try {
-        const saved: unknown = JSON.parse(localStorage.getItem(id + "_pdfSections") ?? "null");
+        const saved: unknown = JSON.parse(appStorage.getItem(componentKey(id, "pdfSections")) ?? "null");
         if (!saved || typeof saved !== "object") return { ...defaults };
         const values = saved as Partial<Record<keyof PdfSections, unknown>>;
         return {
@@ -28,6 +30,6 @@ export function loadPdfSections(id: string): PdfSections {
 }
 
 export function savePdfSections(id: string, sections: PdfSections): void {
-    try { localStorage.setItem(id + "_pdfSections", JSON.stringify(sections)); }
+    try { appStorage.setItem(componentKey(id, "pdfSections"), JSON.stringify(sections)); }
     catch { /* The reader still works if browser storage is unavailable. */ }
 }

@@ -1,3 +1,5 @@
+import { appStorage } from "../storage/manager.ts";
+import { keys, componentKey } from "../storage/keys.ts";
 import type { ComponentConfig } from "./layoutStorage";
 
 export function sectionLabel(component: ComponentConfig, title?: string): string {
@@ -36,7 +38,7 @@ export function currentSectionTitle(component: ComponentConfig): string {
 
 export function readCollapsedSections(): Map<string, string> {
     try {
-        const saved = JSON.parse(localStorage.getItem("collapsedLayoutSections") ?? "{}");
+        const saved = JSON.parse(appStorage.getItem(keys.collapsedLayoutSections) ?? "{}");
         // Earlier versions stored just the IDs.
         if (Array.isArray(saved)) return new Map(saved.filter(id => typeof id === "string").map(id => [id, ""]));
         if (saved && typeof saved === "object") {
@@ -51,10 +53,10 @@ export async function savedSectionTitle(component: ComponentConfig): Promise<str
     const { id } = component;
     if (component.type === "notebox") {
         const template = document.createElement("template");
-        template.innerHTML = localStorage.getItem(id + "_title") ?? "";
+        template.innerHTML = appStorage.getItem(componentKey(id, "title")) ?? "";
         return template.content.textContent?.trim() ?? "";
     }
-    const index = Number(localStorage.getItem(id + "_index") ?? 0);
+    const index = Number(appStorage.getItem(componentKey(id, "index")) ?? 0);
     if (component.type === "psalter" && index >= 0 && index < 150) return `Psalm ${index + 1}`;
     if (component.type !== "passage2") return "";
     const response = await fetch(import.meta.env.BASE_URL + component.list);

@@ -1,8 +1,10 @@
+import { appStorage } from "../storage/manager.ts";
+import { keys } from "../storage/keys.ts";
 import { currentSectionTitle, readCollapsedSections, savedSectionTitle, sectionLabel } from "./sectionLabels"
 import LayoutSection from "./LayoutSection"
 import { layoutOptions as makeLayoutOptions } from "./layoutOptions"
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { parseStoredLayout, migrateLegacyPassageIndices, type ComponentConfig } from "./layoutStorage.ts";
+import { parseStoredLayout, type ComponentConfig } from "./layoutStorage.ts";
 import IntegratedSpeechPassage from "../features/bible/IntegratedSpeechPassage.tsx"
 import NoteBox from "../features/notes/NoteBox.tsx"
 import VideoPlaylist from "../features/video/VideoPlaylist.tsx"
@@ -43,20 +45,20 @@ function Layout(){
         return () => { window.history.scrollRestoration = previous; };
     }, []);
     const [activeTab, setActiveTab] = useState<AppTab>(() => {
-        const tab = localStorage.getItem("activeAppTab");
+        const tab = appStorage.getItem(keys.activeAppTab);
         return tab === "bible" || tab === "notes" ? tab : "devotion";
     });
     const positions = useRef<Record<string, number>>({
         bible: 0,
-        devotion: Math.max(0, Number(localStorage.getItem("devotionScrollY")) || 0),
+        devotion: Math.max(0, Number(appStorage.getItem(keys.devotionScrollY)) || 0),
     });
     const restoring = useRef(false);
     function switchTab(tab: AppTab) {
         if (tab === activeTab) return;
         window.dispatchEvent(new Event("reading-position-save"));
         positions.current[activeTab] = window.scrollY;
-        if (activeTab === "devotion") localStorage.setItem("devotionScrollY", String(window.scrollY));
-        try { localStorage.setItem("activeAppTab", tab); } catch { /* Allow navigation when storage is full. */ }
+        if (activeTab === "devotion") appStorage.setItem(keys.devotionScrollY, String(window.scrollY));
+        try { appStorage.setItem(keys.activeAppTab, tab); } catch { /* Allow navigation when storage is full. */ }
         setActiveTab(tab);
     }
     useLayoutEffect(() => {
@@ -87,7 +89,7 @@ function Layout(){
         function save() {
             if (restoring.current) return;
             positions.current[activeTab] = window.scrollY;
-            if (activeTab === "devotion") localStorage.setItem("devotionScrollY", String(window.scrollY));
+            if (activeTab === "devotion") appStorage.setItem(keys.devotionScrollY, String(window.scrollY));
         }
         window.addEventListener("scroll", save, { passive: true });
         window.addEventListener("pagehide", save);
@@ -95,7 +97,7 @@ function Layout(){
     }, [activeTab]);
     const [layoutError, setLayoutError] = useState("");
     
-    const [storedLayout] = useState(() => parseStoredLayout(localStorage.getItem("componentsConfig")));
+    const [storedLayout] = useState(() => parseStoredLayout(appStorage.getItem(keys.componentsConfig)));
     const [componentsConfig, setComponentsConfig] = useState<Component_t[]>(storedLayout?.components ?? componentsConfigDefault);
     const [collapsedSections, setCollapsedSections] = useState(readCollapsedSections);
 
@@ -113,7 +115,7 @@ function Layout(){
     }, [componentsConfig, collapsedSections]);
 
     useEffect(() => {
-        try { localStorage.setItem("collapsedLayoutSections", JSON.stringify(Object.fromEntries(collapsedSections))); }
+        try { appStorage.setItem(keys.collapsedLayoutSections, JSON.stringify(Object.fromEntries(collapsedSections))); }
         catch { /* Keep the choice for this session. */ }
     }, [collapsedSections]);
 
@@ -127,13 +129,12 @@ function Layout(){
 
     // Keep unrecognised entries in storage so a later version can still recover them.
     function saveComponentsConfig(config: Component_t[]) {
-        localStorage.setItem("componentsConfig", JSON.stringify([...config, ...(storedLayout?.hidden ?? [])]));
+        appStorage.setItem(keys.componentsConfig, JSON.stringify([...config, ...(storedLayout?.hidden ?? [])]));
     }
 
     useEffect(() => {
         if (!storedLayout) return;
-        migrateLegacyPassageIndices(localStorage, storedLayout.legacyPassageIds);
-        if (storedLayout.changed) localStorage.setItem("componentsConfig", JSON.stringify(storedLayout.migratedEntries));
+        if (storedLayout.changed) appStorage.setItem(keys.componentsConfig, JSON.stringify(storedLayout.migratedEntries));
     }, [storedLayout]);
 
     async function deleteComponent(id: string)
@@ -156,59 +157,11 @@ function Layout(){
             const index = prev.findIndex(c => c.id === id);
             if(index === -1) return prev; // not found
 
-            // Handle cleanup of local store values when deleted
-            // Potentially better to make classes for each component with helpers like deleteStores()
-            // but for now layout will manage cleanup here
-            switch(prev[index].type){
-                case "verseFlashcard":
-                    localStorage.removeItem(id + "_flashcard");
-                    break;
-                case "audioPlayer":
-                    localStorage.removeItem(id + "_audioRate");
-                    break;
-                case "notebox":
-                    localStorage.removeItem(id + "_title");
-                    localStorage.removeItem(id + "_text");
-                    localStorage.removeItem(id + "_state");
-                    break;
-                case "videoPlaylist":
-                    localStorage.removeItem(id + "_index");
-                    localStorage.removeItem(id + "_videoPositions");
-                    localStorage.removeItem(id + "_videoPlaylist");
-                    localStorage.removeItem(id + "_customVideos");
-                    localStorage.removeItem(id + "_customVideoIndex");
-                    break;
-                case "pdfReader":
-                    localStorage.removeItem(id + "_pdfSections");
-                    localStorage.removeItem(id + "_voice");
-                    localStorage.removeItem(id + "_speechRate");
-                    localStorage.removeItem(id + "_speechPosition");
-                    localStorage.removeItem(id + "_speechFollow");
-                    localStorage.removeItem(id + "_speechContinue");
-                    break;
-                case "passage2":
-                    localStorage.removeItem(id + "_voice");
-                    localStorage.removeItem(id + "_speechRate");
-                    localStorage.removeItem(id + "_speechPosition");
-                    localStorage.removeItem(id + "_speechFollow");
-                    localStorage.removeItem(id + "_speechContinue");
-                    localStorage.removeItem(id + "_index");
-                    localStorage.removeItem(id + "_version");
-                    break;
-                case "psalter":
-                    localStorage.removeItem(id + "_tune");
-                    localStorage.removeItem(id + "_tuneSpeed");
-                    localStorage.removeItem(id + "_index");
-                    break;
-                case "catechism":
-                    localStorage.removeItem(id + "_index");
-                    break;
-            }
-
             // new list with the old index skipped
             const newList = [...prev.slice(0, index), ...prev.slice(index +1)];
             // save the new config list
             saveComponentsConfig(newList);
+            appStorage.removeComponent(id);
             return newList;
         });
     }

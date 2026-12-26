@@ -1,3 +1,4 @@
+import { componentKey } from '../src/storage/keys.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -16,7 +17,7 @@ function harness(index = 0) {
         index, references: Array.from({ length: 150 }), psalms: [{}], error: false, id: 'psalter',
         sectionRef: { current: { closest: () => item } }, scrollPositionRef: { current: null },
         setIndex: value => { context.index = value; },
-        localStorage: { setItem: (key, value) => saved.push([key, value]) },
+        componentKey, appStorage: { setItem: (key, value) => saved.push([key, value]) },
         window: { scrollBy: options => scrolls.push(options.top) },
         useLayoutEffect: callback => { effect = callback; },
     });
@@ -27,7 +28,7 @@ function harness(index = 0) {
 test('advancing keeps the bottom offset with one correction after the new psalm renders', () => {
     const h = harness(); h.context.next();
     assert.equal(h.context.index, 1);
-    assert.deepEqual(h.saved, [['psalter_index', '1']]);
+    assert.deepEqual(h.saved, [['dd:reader:psalter:index', '1']]);
     assert.deepEqual(h.scrolls, []);
     h.resize(200); h.commit(); h.commit();
     assert.deepEqual(h.scrolls, [-300]);

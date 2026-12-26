@@ -1,3 +1,5 @@
+import { appStorage } from "../../storage/manager.ts";
+import { componentKey } from "../../storage/keys.ts";
 import { useEffect, useRef, useState } from "react";
 import { loadYouTubeApi, type YouTubePlayer } from "./youtubePlayer";
 import { usePlaybackWakeLock } from "../usePlaybackWakeLock.ts";
@@ -6,7 +8,7 @@ type Props = { id: string; videoId: string; title: string };
 
 function readPositions(id: string): Record<string, number> {
     try {
-        const stored: unknown = JSON.parse(localStorage.getItem(id + "_videoPositions") ?? "{}");
+        const stored: unknown = JSON.parse(appStorage.getItem(componentKey(id, "videoPositions")) ?? "{}");
         if (stored && typeof stored === "object" && !Array.isArray(stored)) return stored as Record<string, number>;
     } catch { /* Ignore invalid or unavailable storage. */ }
     return {};
@@ -32,13 +34,13 @@ export default function VideoPlayer({ id, videoId, title }: Props) {
             // A deleted component removes its index before this effect cleans up.
             if (!ready || !player || !hasStarted) return;
             try {
-                if (localStorage.getItem(id + "_index") === null) return;
+                if (appStorage.getItem(componentKey(id, "index")) === null) return;
                 const time = ended ? 0 : player.getCurrentTime();
                 if (!Number.isFinite(time) || time < 0) return;
                 if (!ended && !allowZero && start > 0 && time === 0) return;
                 const positions = readPositions(id);
                 positions[videoId] = time;
-                localStorage.setItem(id + "_videoPositions", JSON.stringify(positions));
+                appStorage.setItem(componentKey(id, "videoPositions"), JSON.stringify(positions));
             } catch { /* Playback remains usable when storage is unavailable. */ }
         }
 

@@ -1,6 +1,7 @@
+import { keys } from "../../storage/keys.ts";
 export type ReadingPosition = { index: number; verse: string; offset: number; version: number | null };
 export type BibleState = { current: ReadingPosition; history: ReadingPosition[]; infinite: boolean };
-export const BIBLE_STORAGE_KEY = "lookupBibleState";
+export const BIBLE_STORAGE_KEY = keys.lookupBibleState;
 export const emptyPosition: ReadingPosition = { index: 0, verse: "1", offset: 130, version: null };
 
 function validPosition(value: unknown): value is ReadingPosition {

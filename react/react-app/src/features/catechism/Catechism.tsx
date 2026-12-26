@@ -1,3 +1,5 @@
+import { appStorage } from "../../storage/manager.ts";
+import { componentKey, catechismIndex } from "../../storage/keys.ts";
 import { catechisms } from "./catechisms";
 import { dismissDialogOnOutsideClick } from "../../components/dialogDismiss";
 import type { MenuOption } from "../../components/Menu.tsx" // import type important for importing types
@@ -77,7 +79,7 @@ function Catechism({ layoutOptions, id, list }: CatechismProps){
 
     let [index, setIndex] = useState(0);
     const [catechism, setCatechism] = useState(() => {
-        const saved = localStorage.getItem(id + "_catechism");
+        const saved = appStorage.getItem(componentKey(id, "catechism"));
         return catechisms.some(item => item.file === saved) ? saved! : list;
     });
     // catechism questions/answers loaded from json
@@ -124,7 +126,7 @@ function Catechism({ layoutOptions, id, list }: CatechismProps){
     }, [selectedReference]);
 
     function saveIndex(val: number) {
-        localStorage.setItem(id + "_index_" + catechism, JSON.stringify(val));
+        appStorage.setItem(catechismIndex(id, catechism), JSON.stringify(val));
     }
 
     function next() {
@@ -148,8 +150,8 @@ function Catechism({ layoutOptions, id, list }: CatechismProps){
         async function load() {
             const data = await loadCatechism(catechism) ?? [];
             if (cancelled) return;
-            const saved = localStorage.getItem(id + "_index_" + catechism) ??
-                (catechism === list ? localStorage.getItem(id + "_index") : null);
+            const saved = appStorage.getItem(catechismIndex(id, catechism)) ??
+                (catechism === list ? appStorage.getItem(componentKey(id, "index")) : null);
             let stored = 0;
             try { stored = Number(JSON.parse(saved ?? "0")); } catch { /* Start at the first question. */ }
             setIndex(Number.isInteger(stored) && stored >= 0 && stored < data.length ? stored : 0);
@@ -168,7 +170,7 @@ function Catechism({ layoutOptions, id, list }: CatechismProps){
                 value={catechisms.findIndex(item => item.file === catechism)}
                 onChange={value => {
                     const file = catechisms[value].file;
-                    localStorage.setItem(id + "_catechism", file);
+                    appStorage.setItem(componentKey(id, "catechism"), file);
                     setCatechism(file);
                 }} />
             <ListPicker

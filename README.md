@@ -52,3 +52,12 @@ test only deletes its own sample data. External requests are blocked.
 
 Add browser tests under `tests/browser/` with the `.spec.ts` suffix.
 The Node suite (`npm test`) runs separately.
+
+### Storage migration tests
+
+Run these from `react/react-app`. Both commands use synthetic profiles.
+
+- `npm run test:storage` tests the key inventory, migrations, per-field writes, layout loading and reset.
+- `npm run test:browser -- storage.spec.ts` opens an old profile in Chrome, edits and reloads it, and exercises recovery after a simulated storage failure on desktop and mobile.
+
+See [the storage guide](react/react-app/src/storage/README.md) for the upgrade procedure and how to add keys.

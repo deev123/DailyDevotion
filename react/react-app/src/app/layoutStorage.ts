@@ -14,7 +14,6 @@ type StoredLayout = {
     components: ComponentConfig[];
     hidden: unknown[];
     migratedEntries: unknown[];
-    legacyPassageIds: string[];
     changed: boolean;
 };
 
@@ -25,7 +24,7 @@ export function parseStoredLayout(json: string | null): StoredLayout | null {
     try { entries = JSON.parse(json); } catch { return null; }
     if (!Array.isArray(entries)) return null;
 
-    const result: StoredLayout = { components: [], hidden: [], migratedEntries: [], legacyPassageIds: [], changed: false };
+    const result: StoredLayout = { components: [], hidden: [], migratedEntries: [], changed: false };
     const ids = new Set<string>();
     for (const entry of entries) {
         if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
@@ -44,7 +43,6 @@ export function parseStoredLayout(json: string | null): StoredLayout | null {
             if (type !== "passage2") {
                 storedEntry = { ...item, type: "passage2" };
                 result.changed = true;
-                if (type === "passage") result.legacyPassageIds.push(id);
             }
         } else if (type === "videoPlaylist") {
             if (typeof item.list === "string" && item.list.trim()) {
@@ -69,18 +67,4 @@ export function parseStoredLayout(json: string | null): StoredLayout | null {
         result.migratedEntries.push(storedEntry);
     }
     return result;
-}
-
-/** Older non-React passages saved their index directly under their component ID. */
-export function migrateLegacyPassageIndices(storage: Storage, ids: string[]): void {
-    for (const id of ids) {
-        try {
-            const oldValue = storage.getItem(id);
-            if (oldValue === null) continue;
-            const oldIndex: unknown = JSON.parse(oldValue);
-            if (!Number.isSafeInteger(oldIndex) || (oldIndex as number) < 0) continue;
-            if (storage.getItem(id + "_index") === null) storage.setItem(id + "_index", JSON.stringify(oldIndex));
-            storage.removeItem(id);
-        } catch { /* Leave unreadable data intact. */ }
-    }
 }

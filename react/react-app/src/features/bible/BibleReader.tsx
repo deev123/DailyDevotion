@@ -1,3 +1,5 @@
+import { appStorage } from "../../storage/manager.ts";
+import { keys } from "../../storage/keys.ts";
 import { BibleHistoryDialog, BibleSettingsDialog } from "./BibleReaderDialogs";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PlayerState } from "../speech/SpeechPassage";
@@ -17,15 +19,9 @@ function verseNumber(element: HTMLElement): string | null {
 
 export default function BibleReader({ active }: { active: boolean }) {
     const [initial] = useState(() => {
-        const saved = parseBibleState(localStorage.getItem(BIBLE_STORAGE_KEY));
-        // Earlier versions stored player settings separately for every chapter.
-        for (const suffix of ["_speechFollow", "_speechContinue", "_voice", "_speechRate"]) {
-            const key = `lookupBible${suffix}`;
-            const previous = localStorage.getItem(`lookupBible_${saved.current.index}${suffix}`);
-            if (localStorage.getItem(key) === null && previous !== null) localStorage.setItem(key, previous);
-        }
+        const saved = parseBibleState(appStorage.getItem(BIBLE_STORAGE_KEY));
         if (!saved.current.version) {
-            saved.current = { ...saved.current, version: YouVersionAPI.readSavedVersion("defaultBibleVersion") };
+            saved.current = { ...saved.current, version: YouVersionAPI.readSavedVersion(keys.defaultBibleVersion) };
             saved.history = updateHistory(saved.history, saved.current, false);
         }
         return saved;
@@ -60,7 +56,7 @@ export default function BibleReader({ active }: { active: boolean }) {
     const [listError, setListError] = useState(false);
 
     const persist = useCallback(() => {
-        localStorage.setItem(BIBLE_STORAGE_KEY, JSON.stringify(state.current));
+        appStorage.setItem(BIBLE_STORAGE_KEY, JSON.stringify(state.current));
     }, []);
 
     useEffect(() => {

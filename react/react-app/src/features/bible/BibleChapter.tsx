@@ -1,3 +1,5 @@
+import { appStorage } from "../../storage/manager.ts";
+import { keys } from "../../storage/keys.ts";
 import { useStableLoadingHeight } from "./useStableLoadingHeight";
 import LoadingSkeleton from "../../components/LoadingSkeleton";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
@@ -49,7 +51,7 @@ export default function BibleChapter({ id, references, reader }: { id: string; r
     useEffect(() => {
         if (version) return;
         let cancelled = false;
-        const saved = YouVersionAPI.readSavedVersion("defaultBibleVersion");
+        const saved = YouVersionAPI.readSavedVersion(keys.defaultBibleVersion);
         const request = saved ? Promise.resolve(saved) : YouVersionAPI.fetchDefaultVersion();
         request.then(next => { if (!cancelled) { setVersionError(""); chooseInitialVersion(next); } })
             .catch(() => { if (!cancelled) setVersionError("Could not load a default translation. Please retry."); });
@@ -104,7 +106,7 @@ export default function BibleChapter({ id, references, reader }: { id: string; r
         <TranslationPicker value={version} detail={metadata.detail} onChange={next => {
             stopPlayer.current?.();
             reader.onVersion(next);
-            localStorage.setItem("defaultBibleVersion", String(next));
+            appStorage.setItem(keys.defaultBibleVersion, String(next));
         }} />
         <div className="integrated-player-trigger" ref={setTrigger}>
             {(!html || !metadata.detail) && <button type="button" className="player-icon-button" aria-label="Read aloud unavailable while passage loads" disabled>

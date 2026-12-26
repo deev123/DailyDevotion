@@ -1,3 +1,5 @@
+import { appStorage } from "../../storage/manager.ts";
+import { keys, componentKey, type AppKey, type Field } from "../../storage/keys.ts";
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import ListPicker from "../../components/ListPicker.tsx";
@@ -81,8 +83,8 @@ function prepareIntegratedPassage(html: string, language: string, mergeInlineTex
     return { markup: doc.body.innerHTML, paragraphs: [sentences] };
 }
 
-function readPreference(key: string, fallback: string) {
-    try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; }
+function readPreference(key: AppKey, fallback: string) {
+    try { return appStorage.getItem(key) ?? fallback; } catch { return fallback; }
 }
 
 function voiceKey(voice: SpeechSynthesisVoice) {
@@ -91,7 +93,7 @@ function voiceKey(voice: SpeechSynthesisVoice) {
 
 function readPosition(id: string, passageKey: string): number {
     try {
-        const saved = JSON.parse(localStorage.getItem(id + "_speechPosition") ?? "null");
+        const saved = JSON.parse(appStorage.getItem(componentKey(id, "speechPosition")) ?? "null");
         return saved?.passageKey === passageKey && Number.isSafeInteger(saved.position) && saved.position >= 0
             ? saved.position : 0;
     } catch { return 0; }
@@ -99,14 +101,14 @@ function readPosition(id: string, passageKey: string): number {
 
 export default function SpeechPassage({ playerContainer, playerActive = true, playerLabel, defaultFollow = false, autoPlayGeneration, onContinueChapter, mergeInlineText = false, textContainer, initialOpen = false, onPlayerStateChange, autoPlay = false, onComplete, hideText = false, onPlaybackStart, onPlayerOpen, html, id, language, passageKey = "", passageIndex, playerTriggerContainer, stopPlayerRef }: Props) {
     const supported = typeof window.speechSynthesis !== "undefined" && typeof SpeechSynthesisUtterance !== "undefined";
-    const [follow, setFollow] = useState(() => readPreference(id + "_speechFollow", String(defaultFollow)) === "true");
-    const [continueChapter, setContinueChapter] = useState(() => readPreference(id + "_speechContinue", "false") === "true");
+    const [follow, setFollow] = useState(() => readPreference(componentKey(id, "speechFollow"), String(defaultFollow)) === "true");
+    const [continueChapter, setContinueChapter] = useState(() => readPreference(componentKey(id, "speechContinue"), "false") === "true");
     const continueChapterRef = useRef(continueChapter);
     const textRef = useRef<HTMLDivElement>(null);
     const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => supported ? window.speechSynthesis.getVoices() : []);
-    const [selectedVoice, setSelectedVoice] = useState(() => readPreference(id + "_voice", readPreference("defaultSpeechVoice", "")));
+    const [selectedVoice, setSelectedVoice] = useState(() => readPreference(componentKey(id, "voice"), readPreference(keys.defaultSpeechVoice, "")));
     const [rate, setRate] = useState(() => {
-        const saved = Number(readPreference(id + "_speechRate", "1"));
+        const saved = Number(readPreference(componentKey(id, "speechRate"), "1"));
         return Number.isFinite(saved) ? Math.max(0.5, Math.min(2, saved)) : 1;
     });
     const [playerGeneration, setPlayerGeneration] = useState(0);
@@ -220,16 +222,16 @@ export default function SpeechPassage({ playerContainer, playerActive = true, pl
         };
     }, [supported]);
 
-    function savePreference(key: string, value: string) {
-        try { localStorage.setItem(id + key, value); }
+    function savePreference(key: Field, value: string) {
+        try { appStorage.setItem(componentKey(id, key), value); }
         catch { setError("Your voice settings could not be saved on this device."); }
     }
 
     function savePosition(position: number) {
         try {
             // Ignore late speech callbacks from a chapter that was just changed.
-            if (passageIndex !== undefined && Number(localStorage.getItem(id + "_index") ?? "0") !== passageIndex) return;
-            localStorage.setItem(id + "_speechPosition", JSON.stringify({ passageKey, position }));
+            if (passageIndex !== undefined && Number(appStorage.getItem(componentKey(id, "index")) ?? "0") !== passageIndex) return;
+            appStorage.setItem(componentKey(id, "speechPosition"), JSON.stringify({ passageKey, position }));
         }
         catch { setError("Your reading position could not be saved on this device."); }
     }
@@ -263,7 +265,7 @@ export default function SpeechPassage({ playerContainer, playerActive = true, pl
         // Pin even an automatically chosen voice across chapter/page remounts.
         const key = voiceKey(playbackVoice);
         setSelectedVoice(key);
-        savePreference("_voice", key);
+        savePreference("voice", key);
         const generation = ++playbackGeneration;
         setPlayerGeneration(generation);
         onPlaybackStart?.();
@@ -406,7 +408,7 @@ export default function SpeechPassage({ playerContainer, playerActive = true, pl
 
     function changeFollow(value: boolean) {
         setFollow(value);
-        savePreference("_speechFollow", String(value));
+        savePreference("speechFollow", String(value));
     }
 
     function moveSentence(nextIndex: number) {
@@ -452,7 +454,7 @@ export default function SpeechPassage({ playerContainer, playerActive = true, pl
         // progress. Restart at the last reported word, or at the segment if
         // the selected voice does not report word boundaries.
         setRate(value);
-        savePreference("_speechRate", String(value));
+        savePreference("speechRate", String(value));
         if (rateChangeRef.current !== null) window.clearTimeout(rateChangeRef.current);
         if (status === "playing") {
             // Continue at the old speed while the slider moves, then restart once.
@@ -467,7 +469,7 @@ export default function SpeechPassage({ playerContainer, playerActive = true, pl
 
     function changeVoice(nextVoice: SpeechSynthesisVoice) {
         const key = voiceKey(nextVoice);
-        try { localStorage.setItem("defaultSpeechVoice", key); }
+        try { appStorage.setItem(keys.defaultSpeechVoice, key); }
         catch { setError("Your voice settings could not be saved on this device."); }
         if (voice && voiceKey(voice) === key) {
             if (status !== "playing") play(positionRef.current, rate, 0, nextVoice);
@@ -475,7 +477,7 @@ export default function SpeechPassage({ playerContainer, playerActive = true, pl
         }
         const offset = wordStartRef.current ?? 0;
         setSelectedVoice(key);
-        savePreference("_voice", key);
+        savePreference("voice", key);
         // A voice can't be changed on an utterance already being spoken.
         play(positionRef.current, rate, offset, nextVoice);
     }
@@ -571,7 +573,7 @@ export default function SpeechPassage({ playerContainer, playerActive = true, pl
                         <input type="checkbox" checked={continueChapter} onChange={event => {
                             continueChapterRef.current = event.target.checked;
                             setContinueChapter(event.target.checked);
-                            savePreference("_speechContinue", String(event.target.checked));
+                            savePreference("speechContinue", String(event.target.checked));
                         }} />
                         Continue to the next chapter
                     </label>}

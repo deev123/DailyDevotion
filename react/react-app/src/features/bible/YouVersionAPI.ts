@@ -1,3 +1,5 @@
+import { appStorage } from "../../storage/manager.ts";
+import { bibleCacheKey, type AppKey } from "../../storage/keys.ts";
 import { RequestCache } from "./apiCache";
 
 // YouVersion Platform API wrapper
@@ -44,9 +46,9 @@ class YouVersionAPI {
         });
     }
 
-    static readSavedVersion(key: string): number | null {
+    static readSavedVersion(key: AppKey): number | null {
         try {
-            const stored: unknown = JSON.parse(localStorage.getItem(key) ?? "null");
+            const stored: unknown = JSON.parse(appStorage.getItem(key) ?? "null");
             if (typeof stored !== "number" && (typeof stored !== "string" || !/^\d+$/.test(stored))) return null;
             const value = Number(stored);
             return Number.isSafeInteger(value) && value > 0 ? value : null;
@@ -231,9 +233,9 @@ class YouVersionAPI {
     static async fetchBookTitles(bibleId: number): Promise<Map<string, string>> {
         try {
             return await this.titles.get(String(bibleId), async () => {
-                const storageKey = `bibleApiCache:bookTitles:${bibleId}`;
+                const storageKey = bibleCacheKey(`bookTitles:${bibleId}`);
                 try {
-                    const stored = JSON.parse(localStorage.getItem(storageKey) ?? "null");
+                    const stored = JSON.parse(appStorage.getItem(storageKey) ?? "null");
                     if (stored?.expires > Date.now() && Array.isArray(stored.entries) && stored.entries.every((entry: unknown) =>
                         Array.isArray(entry) && entry.length === 2 && entry.every(value => typeof value === "string"))) return new Map<string, string>(stored.entries);
                 } catch { /* Network and session cache remain available without storage. */ }
@@ -242,7 +244,7 @@ class YouVersionAPI {
                 const data = await response.json();
                 const titles = new Map<string, string>();
                 for (const book of data.data ?? []) if (book.id && book.title) titles.set(book.id, book.title);
-                try { localStorage.setItem(storageKey, JSON.stringify({ expires: Date.now() + 86400000, entries: [...titles] })); } catch { /* Use session cache. */ }
+                try { appStorage.setItem(storageKey, JSON.stringify({ expires: Date.now() + 86400000, entries: [...titles] })); } catch { /* Use session cache. */ }
                 return titles;
             });
         } catch { return new Map(); }

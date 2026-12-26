@@ -1,3 +1,5 @@
+import { appStorage } from "../../storage/manager.ts";
+import { keys } from "../../storage/keys.ts";
 import { useEffect, useRef, useState } from "react";
 import PassageContext from "./PassageContext";
 import PassagePicker from "../../components/PassagePicker";
@@ -50,7 +52,7 @@ export default function VerseGame({ layoutOptions }: { layoutOptions: MenuOption
         const request = ++requestId.current;
         setPhase("loading"); setReadingContext(false); setError(""); setRound(null); setResult(null); setGuessIndex(-1); setHints([]); setHintLoading(false); setHintError(""); setAfterUnavailable(false);
         const versions = await YouVersionAPI.fetchVersions();
-        const defaultId = Number(localStorage.getItem("defaultBibleVersion"));
+        const defaultId = Number(appStorage.getItem(keys.defaultBibleVersion));
         const chosen = versions.find(item => item.id === defaultId) ?? versions.find(item => item.languageTag.toLowerCase().startsWith("en")) ?? versions[0];
         if (!chosen) { if (request === requestId.current) { setError("Could not load Bible translations. Check your connection and try again."); setPhase("intro"); } return; }
         const detail = await YouVersionAPI.fetchVersionDetail(chosen.id);

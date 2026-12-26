@@ -1,4 +1,19 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+async function seedNotes(page: Page, entries: { title: string; body: string }[]) {
+    await page.evaluate(notes => {
+        const ids = notes.map(({ title, body }, index) => {
+            const id = String(index);
+            localStorage.setItem('dd:note:' + id + ':title', title);
+            localStorage.setItem('dd:note:' + id + ':text', body);
+            localStorage.setItem('dd:note:' + id + ':state', 'visibility');
+            localStorage.setItem('dd:note:' + id + ':collapsed', 'false');
+            return id;
+        });
+        localStorage.setItem('dd:layout:notes:order', JSON.stringify(ids));
+    }, entries);
+    await page.reload();
+}
 
 test.beforeEach(async ({ page, baseURL }) => {
     const content = Array.from({ length: 50 }, (_, i) =>
@@ -9,7 +24,7 @@ test.beforeEach(async ({ page, baseURL }) => {
         if (url.includes('/passages/')) return route.fulfill({ json: { content, reference: 'Genesis 1' } });
         return route.abort();
     });
-    await page.addInitScript(() => localStorage.setItem('defaultBibleVersion', '111'));
+    await page.addInitScript(() => localStorage.setItem('dd:settings:bible:version', '111'));
     await page.goto('./');
     await page.getByRole('tab', { name: 'Notes' }).click();
 });
@@ -39,11 +54,10 @@ test('notes save as typed and restore individual open states', async ({ page }) 
 });
 
 test('existing notes can be reordered, locked and removed from their widget menu', async ({ page }) => {
-    await page.evaluate(() => localStorage.setItem('notebook', JSON.stringify([
-        { id: 'first', title: 'Genesis', body: 'A < B', collapsed: false },
-        { id: 'second', title: 'Romans', body: 'Saved text', collapsed: false },
-    ])));
-    await page.reload();
+    await seedNotes(page, [
+        { title: 'Genesis', body: 'A < B' },
+        { title: 'Romans', body: 'Saved text' },
+    ]);
     const panel = page.getByRole('tabpanel', { name: 'Notes' });
     const headings = panel.getByRole('heading');
     const romans = panel.getByRole('region', { name: 'Romans' });
@@ -71,7 +85,7 @@ test('Bible and Notes keep independent reading positions', async ({ page }) => {
     await page.getByRole('button', { name: 'Add note' }).click();
     await panel.locator('.notes-content').fill('Line of notes\n'.repeat(120));
     await panel.evaluate(el => { el.scrollTop = 870; });
-    await expect.poll(() => page.evaluate(() => localStorage.getItem('notebookScrollY'))).toBe('870');
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('dd:layout:notes:scrollY'))).toBe('870');
     await bible.click();
     const verse = page.locator('#bible-panel [data-verse="20"]').first();
     await expect(verse).toBeVisible();
@@ -94,14 +108,13 @@ test('Bible and Notes keep independent reading positions', async ({ page }) => {
 
 test('scrolling a large-print note never leaves text peeking above its header', async ({ page }, testInfo) => {
     await page.evaluate(() => {
-        localStorage.setItem('themeFont', 'opendyslexic');
-        localStorage.setItem('themeFontSize', '150');
-        localStorage.setItem('notebook', JSON.stringify([
-            { id: 'long', title: 'Reading', body: 'Line of notes\n'.repeat(60), collapsed: false },
-            { id: 'next', title: 'Genesis', body: 'Next note', collapsed: false },
-        ]));
+        localStorage.setItem('dd:settings:font:family', 'opendyslexic');
+        localStorage.setItem('dd:settings:font:size', '150');
     });
-    await page.reload();
+    await seedNotes(page, [
+        { title: 'Reading', body: 'Line of notes\n'.repeat(60) },
+        { title: 'Genesis', body: 'Next note' },
+    ]);
     const panel = page.getByRole('tabpanel', { name: 'Notes' });
     await expect(panel).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
@@ -132,13 +145,10 @@ test('scrolling a large-print note never leaves text peeking above its header', 
 
 test('large text restores a position near the bottom after fonts load', async ({ page }) => {
     await page.evaluate(() => {
-        localStorage.setItem('themeFont', 'opendyslexic');
-        localStorage.setItem('themeFontSize', '150');
-        localStorage.setItem('notebook', JSON.stringify([
-            { id: 'large', title: 'Study', body: 'Notes from this week\n'.repeat(80), collapsed: false },
-        ]));
+        localStorage.setItem('dd:settings:font:family', 'opendyslexic');
+        localStorage.setItem('dd:settings:font:size', '150');
     });
-    await page.reload();
+    await seedNotes(page, [{ title: 'Study', body: 'Notes from this week\n'.repeat(80) }]);
     const panel = page.locator('#notes-panel');
     await expect(panel.locator('.notes-content')).toBeVisible();
     const position = await panel.evaluate(async el => {
@@ -146,7 +156,7 @@ test('large text restores a position near the bottom after fonts load', async ({
         el.scrollTop = el.scrollHeight - el.clientHeight - 100;
         return el.scrollTop;
     });
-    await expect.poll(() => page.evaluate(() => Number(localStorage.getItem('notebookScrollY')))).toBe(position);
+    await expect.poll(() => page.evaluate(() => Number(localStorage.getItem('dd:layout:notes:scrollY')))).toBe(position);
     await page.reload();
     await expect(panel.locator('.notes-content')).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
@@ -176,7 +186,32 @@ test('editing a stale notebook cannot overwrite newer notes saved in another tab
     await other.goto(page.url());
     await other.locator('#notes-panel .notes-content').fill('Newer version');
     await body.fill('Unsaved draft');
-    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('notebook')!)[0].body)).toBe('Newer version');
+    expect(await page.evaluate(() => localStorage.getItem('dd:note:' + JSON.parse(localStorage.getItem('dd:layout:notes:order')!)[0] + ':text'))).toBe('Newer version');
     await expect(page.locator('#notes-panel').getByRole('alert')).toBeVisible();
     await expect(body).toHaveText('Unsaved draft');
+});
+
+test('typing in one note writes only its own text key', async ({ page }) => {
+    await seedNotes(page, [{ title: 'A', body: 'First' }, { title: 'B', body: 'Second' }]);
+    await page.evaluate(() => {
+        const setItem = Storage.prototype.setItem;
+        const writes: string[] = [];
+        Object.assign(window, { writes });
+        Storage.prototype.setItem = function (key, value) {
+            if (this === localStorage) writes.push(key);
+            setItem.call(this, key, value);
+        };
+    });
+    await page.locator('#notes-panel .notes-content').first().fill('Edited');
+    const result = await page.evaluate(() => ({
+        writes: (window as Window & typeof globalThis & { writes: string[] }).writes.filter(key => key !== 'dd:layout:notes:scrollY'),
+        first: localStorage.getItem('dd:note:0:text'),
+        second: localStorage.getItem('dd:note:1:text'),
+        order: localStorage.getItem('dd:layout:notes:order'),
+        old: localStorage.getItem('notebook'),
+    }));
+    expect(result).toEqual({
+        writes: ['dd:note:0:text'], first: 'Edited', second: 'Second',
+        order: '["0","1"]', old: null,
+    });
 });

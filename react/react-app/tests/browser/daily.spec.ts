@@ -98,6 +98,7 @@ test('collapsed chapters keep their full titles in Daily and the contents menu',
 
 test('older collapsed layouts recover their saved chapter and formatted note title', async ({ page }) => {
     await page.evaluate(() => {
+        localStorage.clear(); // Simulate a browser opening an unversioned installation.
         localStorage.setItem('componentsConfig', JSON.stringify([
             { id: 'reader', type: 'passage2', list: 'Psalms.txt' },
             { id: 'journal', type: 'notebox' },
@@ -116,6 +117,7 @@ test('older collapsed layouts recover their saved chapter and formatted note tit
 test('long saved titles stay compact in Daily and Contents', async ({ page }) => {
     const longTitle = 'A very long descriptive title '.repeat(6).trim();
     await page.evaluate(title => {
+        localStorage.clear(); // Simulate a browser opening an unversioned installation.
         localStorage.setItem('componentsConfig', JSON.stringify([
             { id: 'questions', type: 'catechism', list: 'Heidelberg_Catechism.json' },
             { id: 'audio', type: 'audioPlayer' },

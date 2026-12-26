@@ -1,9 +1,11 @@
+import { appStorage } from "../../storage/manager.ts";
+import { keys } from "../../storage/keys.ts";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { usePlaybackWakeLock } from "../usePlaybackWakeLock";
 
-const SPEED_KEY = "autoScrollSpeed";
-const POSITION_KEY = "autoScrollPosition";
+const SPEED_KEY = keys.autoScrollSpeed;
+const POSITION_KEY = keys.autoScrollPosition;
 const MIN_SPEED = 5;
 const MAX_SPEED = 150;
 const SESSION_DURATION_MS = 60 * 60 * 1000;
@@ -11,7 +13,7 @@ type Position = { x: number; y: number };
 
 function readPosition(): Position | null {
     try {
-        const value = JSON.parse(localStorage.getItem(POSITION_KEY) ?? "null");
+        const value = JSON.parse(appStorage.getItem(POSITION_KEY) ?? "null");
         return value && Number.isFinite(value.x) && Number.isFinite(value.y) ? value : null;
     } catch { return null; }
 }
@@ -24,7 +26,7 @@ export default function AutoScroll({ menuOpen }: { menuOpen: boolean }) {
     const [stopAt, setStopAt] = useState<number | null>(null);
     const running = stopAt !== null;
     const [speed, setSpeed] = useState(() => {
-        const value = Number(localStorage.getItem(SPEED_KEY));
+        const value = Number(appStorage.getItem(SPEED_KEY));
         return Number.isFinite(value) && value >= MIN_SPEED && value <= MAX_SPEED ? Math.round(value) : 30;
     });
     const currentSpeed = useRef(speed);
@@ -81,7 +83,7 @@ export default function AutoScroll({ menuOpen }: { menuOpen: boolean }) {
         if (next === currentSpeed.current) return false;
         currentSpeed.current = next;
         setSpeed(next);
-        localStorage.setItem(SPEED_KEY, String(next));
+        appStorage.setItem(SPEED_KEY, String(next));
         return true;
     }
 
@@ -120,7 +122,7 @@ export default function AutoScroll({ menuOpen }: { menuOpen: boolean }) {
         if (!widget.current) return;
         const bounded = clamp(next, widget.current);
         setPosition(bounded);
-        localStorage.setItem(POSITION_KEY, JSON.stringify(bounded));
+        appStorage.setItem(POSITION_KEY, JSON.stringify(bounded));
     }
     function startDrag(event: PointerEvent<HTMLButtonElement>) {
         if (event.button !== 0 || !widget.current) return;

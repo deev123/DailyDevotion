@@ -1,3 +1,5 @@
+import { appStorage } from "../../storage/manager.ts";
+import { keys, type AppKey } from "../../storage/keys.ts";
 import NavigationIcon from "../../components/NavigationIcon";
 import { currentSectionTitle, sectionLabel } from "../../app/sectionLabels"
 import { useEffect, useRef, useState } from "react"
@@ -43,8 +45,8 @@ function readCssVar(name: string): string {
     return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
-function readNumberSetting(key: string, fallback: number, min: number, max: number): number {
-    const stored = localStorage.getItem(key);
+function readNumberSetting(key: AppKey, fallback: number, min: number, max: number): number {
+    const stored = appStorage.getItem(key);
     const value = stored === null || stored.trim() === "" ? fallback : Number(stored);
     return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
 }
@@ -54,7 +56,7 @@ function readNumberSetting(key: string, fallback: number, min: number, max: numb
 function SettingsSidebar({ onOpenChange, onNavigate, components }: { onOpenChange: (open: boolean) => void; onNavigate: () => void; components: ComponentConfig[] }) {
 
     const [open, setOpen] = useState(false);
-    const [autoScroll, setAutoScroll] = useState(() => localStorage.getItem("autoScrollEnabled") === "true");
+    const [autoScroll, setAutoScroll] = useState(() => appStorage.getItem(keys.autoScrollEnabled) === "true");
     // tracks whether we're animating closed but not yet removed from the DOM
     const [closing, setClosing] = useState(false);
     const [contents, setContents] = useState<{ id: string; label: string }[]>([]);
@@ -70,20 +72,20 @@ function SettingsSidebar({ onOpenChange, onNavigate, components }: { onOpenChang
     function applyFontSize(value: number) {
         setFontSize(value);
         document.documentElement.style.setProperty("--font-size", `${value}%`);
-        localStorage.setItem("themeFontSize", String(value));
+        appStorage.setItem(keys.themeFontSize, String(value));
     }
 
     function applyLetterSpacing(value: number) {
         setLetterSpacing(value);
         document.documentElement.style.setProperty("--letter-spacing", `${value}em`);
-        localStorage.setItem("themeLetterSpacing", String(value));
+        appStorage.setItem(keys.themeLetterSpacing, String(value));
     }
 
     function applyFont(id: string) {
         const selected = FONT_OPTIONS.find((option) => option.id === id) ?? FONT_OPTIONS[0];
         setFont(selected.id);
         document.documentElement.style.setProperty("--font-family", selected.family);
-        localStorage.setItem("themeFont", selected.id);
+        appStorage.setItem(keys.themeFont, selected.id);
     }
 
     // element ref so we can move focus into the dialog when it opens
@@ -94,8 +96,8 @@ function SettingsSidebar({ onOpenChange, onNavigate, components }: { onOpenChang
     function applyTheme(bg: string, txt: string) {
         document.documentElement.style.setProperty("--background", bg);
         document.documentElement.style.setProperty("--text", txt);
-        localStorage.setItem("themeBackground", bg);
-        localStorage.setItem("themeText", txt);
+        appStorage.setItem(keys.themeBackground, bg);
+        appStorage.setItem(keys.themeText, txt);
     }
 
     function selectTheme(id: string) {
@@ -104,7 +106,7 @@ function SettingsSidebar({ onOpenChange, onNavigate, components }: { onOpenChang
         setSelectedTheme(id);
         setBackground(colours.background);
         setText(colours.text);
-        localStorage.setItem("themePreset", id);
+        appStorage.setItem(keys.themePreset, id);
         applyTheme(colours.background, colours.text);
     }
 
@@ -112,8 +114,8 @@ function SettingsSidebar({ onOpenChange, onNavigate, components }: { onOpenChang
         setBackground(bg);
         setText(txt);
         setCustomColours({ background: bg, text: txt });
-        localStorage.setItem("themeCustomBackground", bg);
-        localStorage.setItem("themeCustomText", txt);
+        appStorage.setItem(keys.themeCustomBackground, bg);
+        appStorage.setItem(keys.themeCustomText, txt);
         applyTheme(bg, txt);
     }
 
@@ -162,27 +164,27 @@ function SettingsSidebar({ onOpenChange, onNavigate, components }: { onOpenChang
 
     // load any saved theme, else default to the values defined in the css
     useEffect(() => {
-        const savedBg = localStorage.getItem("themeBackground") ?? readCssVar("--background");
-        const savedText = localStorage.getItem("themeText") ?? readCssVar("--text");
+        const savedBg = appStorage.getItem(keys.themeBackground) ?? readCssVar("--background");
+        const savedText = appStorage.getItem(keys.themeText) ?? readCssVar("--text");
         setBackground(savedBg);
         const safeText = hasReadableContrast(savedBg, savedText) ? savedText : readableText(savedBg);
         setText(safeText);
         const preset = THEME_PRESETS.find(theme =>
             theme.background.toLowerCase() === savedBg.toLowerCase() && theme.text.toLowerCase() === safeText.toLowerCase()
         );
-        const savedTheme = localStorage.getItem("themePreset");
+        const savedTheme = appStorage.getItem(keys.themePreset);
         const activeTheme = savedTheme === "custom" ? "custom" : preset?.id ?? "custom";
-        const customBg = localStorage.getItem("themeCustomBackground") ?? savedBg;
-        const customText = localStorage.getItem("themeCustomText") ?? safeText;
+        const customBg = appStorage.getItem(keys.themeCustomBackground) ?? savedBg;
+        const customText = appStorage.getItem(keys.themeCustomText) ?? safeText;
         const safeCustomText = hasReadableContrast(customBg, customText) ? customText : readableText(customBg);
         setSelectedTheme(activeTheme);
         setCustomColours({ background: customBg, text: safeCustomText });
-        localStorage.setItem("themeCustomBackground", customBg);
-        localStorage.setItem("themeCustomText", safeCustomText);
+        appStorage.setItem(keys.themeCustomBackground, customBg);
+        appStorage.setItem(keys.themeCustomText, safeCustomText);
         applyTheme(savedBg, safeText);
-        applyFont(localStorage.getItem("themeFont") ?? "arial");
-        applyFontSize(readNumberSetting("themeFontSize", 100, 75, 150));
-        applyLetterSpacing(readNumberSetting("themeLetterSpacing", 0, -0.15, 0.2));
+        applyFont(appStorage.getItem(keys.themeFont) ?? "arial");
+        applyFontSize(readNumberSetting(keys.themeFontSize, 100, 75, 150));
+        applyLetterSpacing(readNumberSetting(keys.themeLetterSpacing, 0, -0.15, 0.2));
     }, []);
 
     // close the dialog when the Escape key is pressed
@@ -258,7 +260,7 @@ function SettingsSidebar({ onOpenChange, onNavigate, components }: { onOpenChang
                     <h2 className="settings-heading">Settings</h2>
                     <label className="settings-row"><span>Auto scroll controls</span><input type="checkbox" checked={autoScroll} onChange={event => {
                         setAutoScroll(event.target.checked);
-                        localStorage.setItem("autoScrollEnabled", String(event.target.checked));
+                        appStorage.setItem(keys.autoScrollEnabled, String(event.target.checked));
                     }} /></label>
 
                     <fieldset className="theme-selector">

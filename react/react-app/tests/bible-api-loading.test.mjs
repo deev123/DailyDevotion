@@ -1,3 +1,4 @@
+import { bibleCacheKey } from '../src/storage/keys.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -12,10 +13,11 @@ function harness(respond, stored = new Map()) {
     const module = { exports: {} };
     vm.runInNewContext(code, {
         module, exports: module.exports,
-        require: () => ({ RequestCache }),
+        require: () => ({ RequestCache, bibleCacheKey,
+            appStorage: { getItem: key => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value) },
+        }),
         fetch: async (url, options) => { calls.push(url); assert.ok(options.signal instanceof AbortSignal); return respond(url); },
         AbortSignal, Error, Intl, Date, Map,
-        localStorage: { getItem: key => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value) },
     });
     return { api: module.exports.default, calls, stored };
 }

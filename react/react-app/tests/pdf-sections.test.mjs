@@ -1,11 +1,6 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import ts from 'typescript';
-
-const source = readFileSync(new URL('../src/features/pdf/pdfSections.ts', import.meta.url), 'utf8');
-const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
-const { loadPdfSections, savePdfSections } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+import { loadPdfSections, savePdfSections } from '../src/features/pdf/pdfSections.ts';
 const values = new Map();
 globalThis.localStorage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
 after(() => { delete globalThis.localStorage; });
@@ -22,9 +17,9 @@ test('restores each PDF reader independently with the original defaults', () => 
 
 test('handles old, malformed and inaccessible browser storage', () => {
     values.clear();
-    values.set('one_pdfSections', '{invalid');
+    values.set('dd:pdf:one:pdfSections', '{invalid');
     assert.deepEqual(loadPdfSections('one'), { page: true, text: false, showPage: true, showText: true, zoom: 1, runner: false, speech: false });
-    values.set('one_pdfSections', JSON.stringify({ page: false, text: 'yes', speech: true }));
+    values.set('dd:pdf:one:pdfSections', JSON.stringify({ page: false, text: 'yes', speech: true }));
     assert.deepEqual(loadPdfSections('one'), { page: false, text: false, showPage: true, showText: true, zoom: 1, runner: false, speech: true });
     const storage = globalThis.localStorage;
     globalThis.localStorage = { getItem: () => { throw new Error('unavailable'); }, setItem: () => { throw new Error('unavailable'); } };
@@ -35,7 +30,7 @@ test('handles old, malformed and inaccessible browser storage', () => {
 
 test('migrates saved section state and validates display settings', () => {
     values.clear();
-    values.set('one_pdfSections', JSON.stringify({ page: false, text: true, display: true, zoom: 999, showPage: 'yes', showText: false }));
+    values.set('dd:pdf:one:pdfSections', JSON.stringify({ page: false, text: true, display: true, zoom: 999, showPage: 'yes', showText: false }));
     assert.deepEqual(loadPdfSections('one'), {
         page: false, text: true, showPage: true, showText: false, zoom: 1, runner: false, speech: false,
     });

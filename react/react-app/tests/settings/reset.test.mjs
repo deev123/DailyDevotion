@@ -1,15 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appStorageKeys } from '../../src/features/settings/appStorageKeys.ts';
+import { createStorageManager } from '../../src/storage/manager.ts';
+import { memoryStorage } from '../storage/memory.mjs';
 
 function remainingAfterReset(entries) {
-    const keys = Object.keys(entries);
-    const removed = appStorageKeys({
-        length: keys.length,
-        key: index => keys[index],
-        getItem: key => entries[key] ?? null,
-    });
-    return keys.filter(key => !removed.has(key));
+    const store = memoryStorage(entries);
+    const manager = createStorageManager(() => store);
+    manager.initialize();
+    manager.reset();
+    return [...store.data.keys()];
 }
 
 test('reset clears Psalter preferences and progress for each catechism', () => {
@@ -30,7 +29,11 @@ test('a corrupt layout still allows reset without wiping unrelated storage', () 
     assert.deepEqual(remainingAfterReset({
         componentsConfig: '{',
         themeText: '#fff',
-        notebook: "notes",
+        notebookOrder: '["ddNote:1"]',
+        'ddNote:1_text': 'note',
+        'ddNote:1_title': 'title',
+        'ddNote:1_state': 'lock',
+        'ddNote:1_collapsed': 'true',
         notebookScrollY: "70",
         'bibleApiCache:chapter': 'cached',
         comp_123_text: 'note',

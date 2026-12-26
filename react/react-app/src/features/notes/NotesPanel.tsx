@@ -1,30 +1,20 @@
+import { appStorage } from "../../storage/manager.ts";
+import { keys } from "../../storage/keys.ts";
 import { useLayoutEffect, useRef, useState } from "react";
-import NoteBox, { type NoteContent } from "./NoteBox";
+import NoteBox from "./NoteBox";
+import { NoteConflict, readNotebook, saveField, saveOrder, type Note } from "./noteStorage";
 import LayoutSection from "../../app/LayoutSection";
 import { layoutOptions } from "../../app/layoutOptions";
 
-type Note = NoteContent & { id: string; collapsed: boolean };
-
-function loadNotes(raw: string | null): Note[] | null {
-    try {
-        const notes = JSON.parse(raw ?? "[]");
-        if (!Array.isArray(notes) || !notes.every(note => note && typeof note.id === "string"
-            && typeof note.title === "string" && typeof note.body === "string"
-            && typeof note.collapsed === "boolean")) return null;
-        return notes;
-    } catch { return null; }
-}
-
 export default function NotesPanel({ active }: { active: boolean }) {
-    const [saved, setSaved] = useState(() => localStorage.getItem("notebook"));
-    const [notes, setNotes] = useState(() => loadNotes(saved));
+    const [notes, setNotes] = useState(() => readNotebook(appStorage));
     const [warning, setWarning] = useState("");
     const panel = useRef<HTMLDivElement>(null);
     const scrollY = useRef(0);
     const restoring = useRef(false);
 
     useLayoutEffect(() => {
-        scrollY.current = Number(localStorage.getItem("notebookScrollY")) || 0;
+        scrollY.current = Number(appStorage.getItem(keys.notebookScrollY)) || 0;
     }, []);
 
     useLayoutEffect(() => {
@@ -59,32 +49,43 @@ export default function NotesPanel({ active }: { active: boolean }) {
     function savePosition() {
         if (restoring.current || !active || !panel.current || panel.current.hidden) return;
         scrollY.current = panel.current.scrollTop;
-        try { localStorage.setItem("notebookScrollY", String(scrollY.current)); }
+        try { appStorage.setItem(keys.notebookScrollY, String(scrollY.current)); }
         catch { /* The in-memory position still works across tabs. */ }
     }
 
-    function save(next: Note[]) {
-        setNotes(next);
-        try {
-            if (localStorage.getItem("notebook") !== saved) {
-                setWarning("Notes changed in another tab. This draft is unsaved. Copy your edits before reloading.");
-                return;
-            }
-            const raw = JSON.stringify(next);
-            localStorage.setItem("notebook", raw);
-            setSaved(raw);
-            setWarning("");
-        } catch { setWarning("Changes could not be saved. Copy your notes before leaving this page."); }
+    function report(error: unknown) {
+        setWarning(error instanceof NoteConflict
+            ? "This note or its order changed in another tab. Copy any unsaved edits before reloading."
+            : "Changes could not be saved. Copy your notes before leaving this page.");
     }
 
-    function update(note: Note, changes: Partial<Note>) {
-        if (notes) save(notes.map(item => item === note ? { ...note, ...changes } : item));
+    function save(next: Note[]) {
+        if (!notes) return false;
+        try {
+            saveOrder(appStorage, notes, next);
+            setNotes(next);
+            return true;
+        } catch (error) {
+            report(error);
+            return false;
+        }
+    }
+
+    function update<K extends keyof Omit<Note, "id">>(note: Note, field: K, value: Note[K]) {
+        if (!notes) return;
+        try {
+            saveField(appStorage, note, field, value);
+        } catch (error) {
+            // Keep the draft in memory even if the editor is collapsed.
+            report(error);
+        }
+        setNotes(notes.map(item => item === note ? { ...note, [field]: value } : item));
     }
 
     function createNote() {
         if (!notes) return;
         const id = crypto.randomUUID();
-        save([...notes, { id, title: "Notes", body: "", collapsed: false }]);
+        if (!save([...notes, { id, title: "Notes", body: "", state: "visibility", collapsed: false }])) return;
         requestAnimationFrame(() => {
             if (panel.current?.hidden) return;
             const section = document.getElementById("contents-" + id);
@@ -99,8 +100,8 @@ export default function NotesPanel({ active }: { active: boolean }) {
         className="container" ref={panel} onScroll={savePosition}>
         {!notes && <p role="alert">Could not read your saved notes. The original data is still on this device.</p>}
         {notes?.map(note => <LayoutSection key={note.id} id={note.id} label={note.title.trim() || "Notes"}
-            collapsed={note.collapsed} onToggle={() => update(note, { collapsed: !note.collapsed })}>
-            <NoteBox id={note.id} note={note} onChange={changes => update(note, changes)}
+            collapsed={note.collapsed} onToggle={() => update(note, "collapsed", !note.collapsed)}>
+            <NoteBox id={note.id} note={note} onChange={(field, value) => update(note, field, value)}
                 layoutOptions={layoutOptions(notes, note, save, () => save(notes.filter(item => item !== note)))} />
         </LayoutSection>)}
         <section className="add-component-container">

@@ -1,3 +1,5 @@
+import { appStorage } from "../../storage/manager.ts";
+import { componentKey } from "../../storage/keys.ts";
 import { useEffect, useRef, useState } from "react";
 import Menu, { type MenuOption } from "../../components/Menu";
 import { loadTracks, saveTracks, type AudioTrack } from "./audioStorage";
@@ -15,7 +17,7 @@ export default function AudioPlayer({ id, layoutOptions }: { id: string; layoutO
     const [position, setPosition] = useState(0);
     const [duration, setDuration] = useState(0);
     const [playing, setPlaying] = useState(false);
-    const [rate, setRate] = useState(() => Number(localStorage.getItem(id + "_audioRate")) || 1);
+    const [rate, setRate] = useState(() => Number(appStorage.getItem(componentKey(id, "audioRate"))) || 1);
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(true);
     const [renaming, setRenaming] = useState("");
@@ -51,7 +53,7 @@ export default function AudioPlayer({ id, layoutOptions }: { id: string; layoutO
     // Track metadata updates must not reload the audio.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [selected]);
-    useEffect(() => { if (audio.current) audio.current.playbackRate = rate; localStorage.setItem(id + "_audioRate", String(rate)); }, [id, rate]);
+    useEffect(() => { if (audio.current) audio.current.playbackRate = rate; appStorage.setItem(componentKey(id, "audioRate"), String(rate)); }, [id, rate]);
     useEffect(() => {
         if (!playing) return;
         const timer = window.setInterval(() => { if (audio.current) savePosition(audio.current.currentTime); }, 5000);

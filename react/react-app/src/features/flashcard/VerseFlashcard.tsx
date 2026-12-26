@@ -1,3 +1,5 @@
+import { appStorage } from "../../storage/manager.ts";
+import { keys, componentKey } from "../../storage/keys.ts";
 import { useEffect, useId, useRef, useState } from "react";
 import ListPicker from "../../components/ListPicker";
 import Menu, { type MenuOption } from "../../components/Menu";
@@ -9,7 +11,7 @@ type Selection = { start: string; end: string; first: number; last: number; vers
 type Version = Awaited<ReturnType<typeof YouVersionAPI.fetchVersions>>[number];
 function readSelection(id: string): Selection | null {
     try {
-        const value: unknown = JSON.parse(localStorage.getItem(id + "_flashcard") ?? "null");
+        const value: unknown = JSON.parse(appStorage.getItem(componentKey(id, "flashcard")) ?? "null");
         if (!value || typeof value !== "object") return null;
         const item = value as Record<string, unknown>;
         if (typeof item.start !== "string" || typeof item.end !== "string" || !Number.isSafeInteger(item.first) || !Number.isSafeInteger(item.last) || !Number.isSafeInteger(item.version) || Number(item.first) < 1 || Number(item.last) < 1 || Number(item.version) < 1) return null;
@@ -73,7 +75,7 @@ export default function VerseFlashcard({ id, layoutOptions }: { id: string; layo
             const refs = list.split(/\r?\n/u).map(line => line.trim()).filter(line => YouVersionAPI.referenceToUsfm(line));
             setChapters(refs); setVersions(available);
             setDraftStart(current => current || refs[0] || ""); setDraftEnd(current => current || refs[0] || "");
-            setVersion(current => current ?? available.find(item => item.id === Number(localStorage.getItem("defaultBibleVersion")))?.id ?? available.find(item => item.languageTag.toLowerCase().startsWith("en"))?.id ?? available[0]?.id ?? null);
+            setVersion(current => current ?? available.find(item => item.id === Number(appStorage.getItem(keys.defaultBibleVersion)))?.id ?? available.find(item => item.languageTag.toLowerCase().startsWith("en"))?.id ?? available[0]?.id ?? null);
             if (!refs.length || !available.length) setError("Could not load passages or translations. Check your connection and try again.");
         }).catch(() => { if (active) setError("Could not load passages or translations. Check your connection and try again."); });
         return () => { active = false; };
@@ -93,7 +95,7 @@ export default function VerseFlashcard({ id, layoutOptions }: { id: string; layo
             setLoading(false);
             if (!passage.ok || !content) { setError("Could not load this passage. Check the verse numbers, translation and connection, then try again."); return; }
             setText(capitaliseWords(content)); setCopyright(detail?.copyright ?? "");
-            try { localStorage.setItem(id + "_flashcard", JSON.stringify(selection)); } catch { setError("The passage loaded, but could not be saved in this browser."); }
+            try { appStorage.setItem(componentKey(id, "flashcard"), JSON.stringify(selection)); } catch { setError("The passage loaded, but could not be saved in this browser."); }
         });
         return () => { requests.current++; };
     }, [id, selection]);

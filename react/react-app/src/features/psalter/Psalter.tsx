@@ -1,3 +1,5 @@
+import { appStorage } from "../../storage/manager.ts";
+import { componentKey } from "../../storage/keys.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import ListPicker from "../../components/ListPicker.tsx";
 import confetti from "canvas-confetti";
@@ -15,7 +17,7 @@ const tunes = [
 
 export default function Psalter({ id, layoutOptions }: { id: string; layoutOptions: MenuOption[] }) {
     const [index, setIndex] = useState(() => {
-        const value = Number(localStorage.getItem(id + "_index"));
+        const value = Number(appStorage.getItem(componentKey(id, "index")));
         return Number.isInteger(value) && value >= 0 && value < 150 ? value : 0;
     });
     const [psalms, setPsalms] = useState<Setting[][]>([]);
@@ -24,12 +26,12 @@ export default function Psalter({ id, layoutOptions }: { id: string; layoutOptio
     const [playerOpen, setPlayerOpen] = useState(false);
     const [playing, setPlaying] = useState(false);
     const [tune, setTune] = useState(() => {
-        const saved = localStorage.getItem(id + "_tune");
+        const saved = appStorage.getItem(componentKey(id, "tune"));
         const found = tunes.findIndex(item => item.file === saved);
         return found < 0 ? 0 : found;
     });
     const [speed, setSpeed] = useState(() => {
-        const saved = localStorage.getItem(id + "_tuneSpeed");
+        const saved = appStorage.getItem(componentKey(id, "tuneSpeed"));
         const value = saved === null || !saved.trim() ? 1 : Number(saved);
         return Number.isFinite(value) && value >= 0.5 && value <= 4 ? value : 1;
     });
@@ -85,7 +87,7 @@ export default function Psalter({ id, layoutOptions }: { id: string; layoutOptio
         audio.load();
         audio.playbackRate = speed;
         setTune(next);
-        localStorage.setItem(id + "_tune", tunes[next].file);
+        appStorage.setItem(componentKey(id, "tune"), tunes[next].file);
         setPlaying(false);
         setAudioError("");
         void play();
@@ -101,7 +103,7 @@ export default function Psalter({ id, layoutOptions }: { id: string; layoutOptio
     function select(value: number) {
         scrollPositionRef.current = null;
         setIndex(value);
-        localStorage.setItem(id + "_index", String(value));
+        appStorage.setItem(componentKey(id, "index"), String(value));
     }
     function next() {
         const nextIndex = (index + 1) % references.length;
@@ -145,7 +147,7 @@ export default function Psalter({ id, layoutOptions }: { id: string; layoutOptio
                         aria-valuetext={`${speed.toFixed(1)} times`} onChange={event => {
                             const value = Number(event.target.value);
                             setSpeed(value);
-                            localStorage.setItem(id + "_tuneSpeed", String(value));
+                            appStorage.setItem(componentKey(id, "tuneSpeed"), String(value));
                         }} />
                 </label>
                 {audioError && <p className="passage-error" role="alert">{audioError}</p>}

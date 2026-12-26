@@ -1,8 +1,10 @@
+import { appStorage } from "../../storage/manager.ts";
+import { keys } from "../../storage/keys.ts";
 import { useEffect, useState } from "react"
 
 // streak storage format: consecutive days the app was used, with a one-day grace
 // (a gap of up to ~48h keeps the streak alive; a larger gap breaks it)
-const STREAK_KEY = "streak";
+const STREAK_KEY = keys.streak;
 // tolerance in ms: a gap up to this keeps the streak (one missed day + half a day)
 const GRACE_MS = 48 * 60 * 60 * 1000;
 // consider a check-in a "new day" if more than this elapsed since the last one,
@@ -16,7 +18,7 @@ type StreakRecord = {
 
 function loadRecord(): StreakRecord | null {
     try {
-        const raw = localStorage.getItem(STREAK_KEY);
+        const raw = appStorage.getItem(STREAK_KEY);
         if (!raw) return null;
         const data = JSON.parse(raw);
         return (data && typeof data.count === "number" && typeof data.lastDate === "number") ? data : null;
@@ -36,14 +38,14 @@ function Streak() {
 
         if (!record) {
             // first ever use: start the streak
-            localStorage.setItem(STREAK_KEY, JSON.stringify({ count: 1, lastDate: now }));
+            appStorage.setItem(STREAK_KEY, JSON.stringify({ count: 1, lastDate: now }));
             setCount(1);
             return;
         }
 
         // past the grace window: streak is broken, restart
         if (now - record.lastDate > GRACE_MS) {
-            localStorage.setItem(STREAK_KEY, JSON.stringify({ count: 1, lastDate: now }));
+            appStorage.setItem(STREAK_KEY, JSON.stringify({ count: 1, lastDate: now }));
             setCount(1);
             return;
         }
@@ -52,11 +54,11 @@ function Streak() {
         // just another visit today and we don't double-count
         if (now - record.lastDate > NEW_DAY_MS) {
             const next = record.count + 1;
-            localStorage.setItem(STREAK_KEY, JSON.stringify({ count: next, lastDate: now }));
+            appStorage.setItem(STREAK_KEY, JSON.stringify({ count: next, lastDate: now }));
             setCount(next);
         } else {
             // same visit window: keep the stored count, refresh the timestamp
-            localStorage.setItem(STREAK_KEY, JSON.stringify({ count: record.count, lastDate: now }));
+            appStorage.setItem(STREAK_KEY, JSON.stringify({ count: record.count, lastDate: now }));
             setCount(record.count);
         }
     }, []);

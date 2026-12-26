@@ -1,3 +1,5 @@
+import { appStorage } from "../../storage/manager.ts";
+import { keys, componentKey } from "../../storage/keys.ts";
 import { useStableLoadingHeight } from "./useStableLoadingHeight";
 import LoadingSkeleton from "../../components/LoadingSkeleton";
 import { commentaryUrl } from "./bibleReference";
@@ -77,7 +79,7 @@ function IntegratedSpeechPassage({ layoutOptions, id, list }: PassageProps){
     let [checkboxChecked, setCheckboxChecked] = useState(false);
 
     // A saved translation can be read immediately, without a catalogue request.
-    const [versionId, setVersionId] = useState<number | null>(() => YouVersionAPI.readSavedVersion(id + "_version") ?? YouVersionAPI.readSavedVersion("defaultBibleVersion"));
+    const [versionId, setVersionId] = useState<number | null>(() => YouVersionAPI.readSavedVersion(componentKey(id, "version")) ?? YouVersionAPI.readSavedVersion(keys.defaultBibleVersion));
     const [attempt, setAttempt] = useState(0);
     const metadata = useBibleMetadata(versionId);
     const loadingHeight = useStableLoadingHeight(sectionRef, !html && !error);
@@ -85,22 +87,21 @@ function IntegratedSpeechPassage({ layoutOptions, id, list }: PassageProps){
     function saveIndex(val: number) {
         // A reading position belongs only to the chapter it was saved for.
         // Keep it when the currently selected chapter is chosen again.
-        const previous = Number(localStorage.getItem(id + "_index") ?? "0");
-        if (previous !== val) localStorage.removeItem(id + "_speechPosition");
-        localStorage.setItem(id + "_index", JSON.stringify(val));
+        const previous = Number(appStorage.getItem(componentKey(id, "index")) ?? "0");
+        if (previous !== val) appStorage.removeItem(componentKey(id, "speechPosition"));
+        appStorage.setItem(componentKey(id, "index"), JSON.stringify(val));
     }
 
     function loadIndex() {
         try {
-            // The oldest reader saved its chapter under the bare component ID.
-            const saved = localStorage.getItem(id + "_index") ?? localStorage.getItem(id) ?? "0";
+            const saved = appStorage.getItem(componentKey(id, "index")) ?? "0";
             const value: unknown = JSON.parse(saved);
             setIndex(typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : 0);
         } catch { setIndex(0); }
     }
 
     function saveVersion(val: number) {
-        localStorage.setItem(id + "_version", JSON.stringify(val));
+        appStorage.setItem(componentKey(id, "version"), JSON.stringify(val));
     }
 
     function next() {
@@ -168,7 +169,7 @@ function IntegratedSpeechPassage({ layoutOptions, id, list }: PassageProps){
     useEffect(() => {
         if (versionId) { saveVersion(versionId); return; }
         let cancelled = false;
-        const saved = YouVersionAPI.readSavedVersion(id + "_version") ?? YouVersionAPI.readSavedVersion("defaultBibleVersion");
+        const saved = YouVersionAPI.readSavedVersion(componentKey(id, "version")) ?? YouVersionAPI.readSavedVersion(keys.defaultBibleVersion);
         const request = saved ? Promise.resolve(saved) : YouVersionAPI.fetchDefaultVersion();
         request.then(next => {
             if (!cancelled) { setVersionId(next); saveVersion(next); }
@@ -207,7 +208,7 @@ function IntegratedSpeechPassage({ layoutOptions, id, list }: PassageProps){
         if (val !== versionId) prepareChapterChange();
         setVersionId(val);
         saveVersion(val);
-        localStorage.setItem("defaultBibleVersion", String(val));
+        appStorage.setItem(keys.defaultBibleVersion, String(val));
     }
 
     const reference = listElements[index];
